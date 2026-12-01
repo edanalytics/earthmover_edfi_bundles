@@ -93,7 +93,7 @@ This file is exported from the Cambium **Centralized Reporting System**.
 |---|---|---|---|
 | `Student ID` | string | N/A | N/A |
 | `Student DOB` | date | N/A | N/A |
-| `Test Reason` | string | One value per file | For summative tests, the test reason is the test window (e.g. `Spring 2025`). |
+| `Test Reason` | string | One value per file | For summative tests, the test reason is the test window (e.g. `Spring 2025-2026`). |
 | `Test OppNumber` | N/A | N/A | An opportunity is one instance of a student taking the test. |
 | `Date Taken` | date | N/A | Date the student started the test. |
 | `Test Completion Date` | date | On or after `Date Taken` | Date the student submitted the test. |
