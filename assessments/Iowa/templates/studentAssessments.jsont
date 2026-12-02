@@ -4,6 +4,41 @@
   named `<prefix>__<test>` (`<prefix>_<test>` once snake-cased), so this template reads a column per score rather than slicing
   a packed string.
 #}
+
+{#-
+  Iowa CSVs come in 2 formats -- one where the subject is appended as a description (e.g., "Reading"), and one where the subject is appended as a code (e.g., "R")
+  The code below aims to resolve the columns in either case, regardless of the format in the input file.
+-#}
+
+{#- First non-blank value among `keys`, trimmed. -#}
+{%- macro first_value(keys) -%}
+  {%- set found = {"v": ""} -%}
+  {%- for key in keys if not found.v -%}
+    {%- set v = __row_data__.get(key) -%}
+    {%- if v is string and v | trim -%}{%- set _ = found.update({"v": v | trim}) -%}{%- endif -%}
+  {%- endfor -%}
+  {{- found.v -}}
+{%- endmacro -%}
+
+{%- macro resolve_col(prefix, code, column) -%}
+  {#- Resolve certain columns to common aliases -#}
+  {%- set aliases = {
+        "local_stanines":                      "local_stanine",
+        "state_predicted_scale_score_low":     "state_predicted_scale_score_low_score_of_range",
+        "state_predicted_scale_score_high":    "state_predicted_scale_score_high_score_of_range",
+        "standard_score_norm_based":           "standard_score_based_on_2011_or_2005_norms",
+        "grade_equivalent_norm_based":         "grade_equivalent_based_on_2011_or_2005_norms",
+        "national_percentile_rank_norm_based": "national_percentile_rank_based_on_2011_or_2005_norms",
+        "national_stanine_norm_based":         "national_stanine_based_on_2011_or_2005_norms"
+      } -%}
+  {#- L or WE values resolve to L-WE in the new file. -#}
+  {%- set suffix = ("L-WE" if code in ["L", "WE"] else code) | lower | replace("-", "_") -%}
+  {#- values to attempt, one version has the full description, the other has the code -#}
+  {{- first_value([
+        prefix ~ "_" ~ column,
+        aliases.get(prefix, prefix) ~ "_" ~ suffix
+      ]) -}}
+{%- endmacro %}
 {% set level_num = level | int %}
 
 {# (Appendix A slot, identification code, column suffix, is a composite).
@@ -152,7 +187,7 @@
 
       {% set results = [] %}
       {% for prefix, method, datatype in indexed_scores %}
-        {% set result = __row_data__.get(prefix ~ "_" ~ column, "") | trim %}
+        {% set result = resolve_col(prefix, code, column) %}
         {% if result and result != "NULL" and "/" not in result and "-" not in result[1:] and "e" not in result | lower %}
           {% set _ = results.append({
             "method": (method ~ "/" ~ code) if is_composite else method,
@@ -173,7 +208,7 @@
             "identificationCode": "{{code}}",
             "namespace": "{{namespace}}"
           },
-          {% set completion = __row_data__.get("completion_criteria_cc_" ~ column, "") | trim %}
+          {% set completion = resolve_col("completion_criteria_cc", code, column) %}
           {% if completion %}
           "performanceLevels": [
             {
@@ -205,7 +240,7 @@
 
   "scoreResults": [
     {% for name, method, datatype in flat_scores %}
-      {% set result = __row_data__.get(name, "") | trim %}
+      {% set result = first_value([name]) %}
       {% if result and result != "NULL" %}
         {% set _ = composite_scores.append({"method": method, "datatype": datatype, "result": result}) %}
       {% endif %}
