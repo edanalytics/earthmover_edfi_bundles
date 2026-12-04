@@ -79,10 +79,13 @@ transformations:
   input_normalized:
     source: $sources.input
     operations:
+      # If filler columns are non-unique we will create duplicates after snake casing. Drop all filler cols to avoid this.  
+      - operation: drop_columns
+        columns:
+          - "Filler*"
       - operation: snake_case_columns
       - operation: drop_columns
         columns:
-          - "filler*"
           - "item_responses*"
           - "office_use_*"
           - "test_administrator_use_*"
