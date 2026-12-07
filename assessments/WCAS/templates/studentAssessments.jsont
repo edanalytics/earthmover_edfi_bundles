@@ -4,7 +4,7 @@
 {%- macro has_number(v) -%}{{ 'y' if (has(v) and v | string != 'Insufficient to score') else '' }}{%- endmacro -%}
 
 {%- set scores = [] -%}
-{%- for s in [[scaleScore, "Summative Scale Score", "Integer"]] -%}
+{%- for s in [[scaleScore, "Scale Score", "Integer"]] -%}
   {%- if has_number(s[0]) -%}{%- set _ = scores.append(s) -%}{%- endif -%}
 {%- endfor -%}
 

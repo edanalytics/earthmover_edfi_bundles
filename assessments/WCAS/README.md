@@ -93,7 +93,7 @@ This file is exported from the Cambium **Centralized Reporting System**.
 |---|---|---|---|
 | `Student ID` | string | N/A | N/A |
 | `Student DOB` | date | N/A | N/A |
-| `Test Reason` | string | One value per file | For summative tests, the test reason is the test window (e.g. `Spring 2025-2026`). |
+| `Test Reason` | string | One value per file | For summative tests, the test reason is the test window (e.g. `Spring 2025`). |
 | `Test OppNumber` | N/A | N/A | An opportunity is one instance of a student taking the test. |
 | `Date Taken` | date | N/A | Date the student started the test. |
 | `Test Completion Date` | date | On or after `Date Taken` | Date the student submitted the test. |
@@ -138,14 +138,14 @@ The namespace is defined once, in `seeds/assessments.csv`. Student assessment re
 
 For each student assessment, the bundle maps:
 
-- **Summative Scale Score**
-- **Performance Level** (`1`–`4`)
+- **Scale Score**
+- **Performance Level** (`Level 1`–`Level 4`)
 - **Grade when assessed**
 - **Administration date** (from `Date Taken`)
 - **School year** (from `Test Reason`)
 - **Retest indicator**
 
-The source performance column may contain either `Level 3` or `3`. The bundle strips a leading `Level ` so both map to the same descriptor.
+The performance level is sent exactly as it appears in the source (e.g. `Level 3`), so the raw data keeps the vendor's wording. Downstream crosswalks can convert it to a number.
 
 ### 5.3 Objective assessments
 
@@ -176,8 +176,6 @@ Grade 11 WCAS Summative (RETAKE) Performance
 ```
 
 From this the bundle sets the Ed-Fi `retestIndicatorDescriptor` to `True`, so retake status is preserved downstream.
-
-If a future extract includes the student's enrolled grade, `enrolled_grade` in `earthmover.yaml` is the place to use it.
 
 ### 5.5 Insufficient to score
 

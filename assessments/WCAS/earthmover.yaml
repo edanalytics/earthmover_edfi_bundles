@@ -103,8 +103,8 @@ transformations:
           schoolYear: "{%raw%}{{ test_reason.split(' ')[1].split('-')[1] }}{%endraw%}"
 
           scaleScore: "{%raw%}{{ __row_data__[scale_score_header] }}{%endraw%}"
-          # Seed codeValues are 1-4. Strip a "Level " prefix so this works whether the file says "Level 3" or "3".
-          performanceLevel: "{%raw%}{{ __row_data__[scale_score_header | replace('_scale_score', '_performance')] | string | replace('Level ', '') }}{%endraw%}"
+          # Kept exactly as the source writes it (e.g. "Level 3"), to stay true to the raw data.
+          performanceLevel: "{%raw%}{{ __row_data__[scale_score_header | replace('_scale_score', '_performance')] }}{%endraw%}"
 
           # WCAS is a single-subject (science) assessment, so the identifier is constant.
           assessmentIdentifier: WCAS

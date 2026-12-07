@@ -8,12 +8,12 @@
   "academicSubjects": [{{subject_json}}],
   "scores": [
     {
-      "assessmentReportingMethodDescriptor": "{{namespace}}/AssessmentReportingMethodDescriptor#Summative Scale Score",
+      "assessmentReportingMethodDescriptor": "{{namespace}}/AssessmentReportingMethodDescriptor#Scale Score",
       "resultDatatypeTypeDescriptor": "${DESCRIPTOR_NAMESPACE}/ResultDatatypeTypeDescriptor#Integer"
     }
   ],
   "performanceLevels": [
-    {%- for lvl in ['1', '2', '3', '4', 'Insufficient to score'] %}
+    {%- for lvl in ['Level 1', 'Level 2', 'Level 3', 'Level 4', 'Insufficient to score'] %}
     {
       "assessmentReportingMethodDescriptor": "{{namespace}}/AssessmentReportingMethodDescriptor#Performance Level",
       "performanceLevelDescriptor": "{{namespace}}/PerformanceLevelDescriptor#{{lvl}}",
