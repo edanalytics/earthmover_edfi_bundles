@@ -50,6 +50,8 @@ sources:
     'us_rank': 'STEM US Rank',
     'score_range_high': 'STEM Score Range High',
     'score_range_low': 'STEM Score Range Low',
+    'pred_act_low': 'Predicted ACT STEM Score Range Low',
+    'pred_act_high': 'Predicted ACT STEM Score Range High',
   }
 } %}
 transformations:
@@ -74,27 +76,34 @@ transformations:
     source: $transformations.unpacked_scores
     operations:
       - operation: duplicate_columns
-        columns: 
+        columns:
           ${STUDENT_ID_NAME}: studentUniqueId
-      - operation: modify_columns
-        columns: 
-          studentUniqueId: "{%raw%}{{value|int(value)|string}}{%endraw%}"
       - operation: map_values
         column: assessment_identifier
         mapping:
-          PREACT: PRE-ACT
-          PREACTSEC: PRE-ACT-SEC
-          PREACT89: PRE-ACT-89
+          PREACT: PreACT
+          PREACTSEC: PreACT-Secure
+          PREACT89: PreACT-89
+      # match the main PreACT bundle: md5 of '<YYYYMMDD test date>-<student ID as reported by ACT>'
+      - operation: modify_columns
+        columns:
+          student_assessment_identifier: "{%raw%}{{ md5((administration_date | string)[:10] | replace('-', '') ~ '-' ~ student_unique_id) }}{%endraw%}"
       - operation: join
         sources:
           - $sources.gradeLevelDescriptors
         join_type: left
         left_keys: [assessment_identifier, when_assessed_grade_level]
         right_keys: [assessmentIdentifier, gradeLevelShort]
+      # blank out unmatched grades so the template can omit whenAssessedGradeLevelDescriptor
+      - operation: modify_columns
+        columns:
+          gradeLevelDescriptor: "{%raw%}{%- if value != value or value is none -%}{%- else -%}{{value}}{%- endif -%}{%endraw%}"
       - operation: add_columns
         columns:
           descriptor_namespace: ${DESCRIPTOR_NAMESPACE}
-          namespace: "uri://act.org/" 
+          namespace: "uri://act.org/Assessments/preact"
+          # namespace of the descriptors in ACT's Ed-Fi feed; rewritten to `namespace` in the output
+          source_namespace: "uri://act.org/"
 
   academic_subject_descriptors:
     source: $sources.academicSubjectDescriptors
@@ -124,6 +133,11 @@ transformations:
   grade_level_descriptors:
     source: $sources.gradeLevelDescriptors
     operations:
+      # assessedGradeLevels lists 8-10 only (matches the main PreACT bundle);
+      # the seed keeps 11-12 so students tested in those grades still get whenAssessedGradeLevelDescriptor
+      - operation: filter_rows
+        query: "gradeLevelShort in ['Eighth grade', 'Ninth grade', 'Tenth grade']"
+        behavior: include
       - operation: add_columns
         columns:
           grade_json: >
@@ -177,24 +191,19 @@ destinations:
     source: $sources.assessmentReportingMethodDescriptors
     template: ./templates/descriptors.jsont
     extension: jsonl
-    linearize: True
   performanceLevelDescriptors:
     source: $sources.performanceLevelDescriptors
     template: ./templates/descriptors.jsont
     extension: jsonl
-    linearize: True
   assessments:
     source: $transformations.assessments
     template: ./templates/assessments.jsont
     extension: jsonl
-    linearize: True
   objectiveAssessments:
     source: $transformations.objective_assessments
     template: ./templates/objectiveAssessments.jsont
     extension: jsonl
-    linearize: True
   studentAssessments:
     source: $transformations.student_assessments
     template: ./templates/studentAssessments.jsont
     extension: jsonl
-    linearize: True

@@ -1,3 +1,24 @@
+{#- Descriptors in ACT's Ed-Fi feed use `source_namespace` (uri://act.org/); rewrite them into this bundle's `namespace`. -#}
+{%- macro to_ns(descriptor) -%}
+  {%- if descriptor and descriptor.startswith(source_namespace) -%}
+    {{ namespace ~ '/' ~ descriptor[source_namespace | length:] }}
+  {%- else -%}
+    {{ descriptor }}
+  {%- endif -%}
+{%- endmacro -%}
+
+{#- ACT objective codes (after removing 'THE-' and the assessment prefix, e.g. PREACTSEC_M_PHM_A -> M_PHM_A)
+    mapped to the identificationCodes used by the main PreACT bundle. -#}
+{%- set obj_code_xwalk = {
+  'STEM': 'PreACT_STEM',
+  'E': 'PreACT_Eng', 'E_CSE': 'PreACT_E_Earn_Conv', 'E_KL': 'PreACT_E_Earn_Knlg', 'E_PW': 'PreACT_E_Earn_Prod',
+  'M': 'PreACT_Mat', 'M_IES': 'PreACT_M_Earn_Essen', 'M_M': 'PreACT_M_Earn_Mod', 'M_PHM': 'PreACT_M_Earn_Higher',
+  'M_PHM_A': 'PreACT_M_Earn_Alg', 'M_PHM_F': 'PreACT_M_Earn_Func', 'M_PHM_G': 'PreACT_M_Earn_Geom',
+  'M_PHM_NQ': 'PreACT_M_Earn_NumQ', 'M_PHM_SP': 'PreACT_M_Earn_Stat',
+  'R': 'PreACT_Rdg', 'R_CS': 'PreACT_R_Earn_Struc', 'R_IKI': 'PreACT_R_Earn_Knlg', 'R_KID': 'PreACT_R_Earn_Ideas',
+  'S': 'PreACT_Sci', 'S_EMIER': 'PreACT_S_Earn_Eval', 'S_ID': 'PreACT_S_Earn_Data', 'S_SI': 'PreACT_S_Earn_Inv'
+} -%}
+
 {
     "studentAssessmentIdentifier": "{{student_assessment_identifier}}",
     "assessmentReference": {
@@ -11,9 +32,11 @@
       "studentUniqueId": "{{studentUniqueId}}"
     },
     "administrationDate": "{{administration_date}}",
+    {% if gradeLevelDescriptor %}
     "whenAssessedGradeLevelDescriptor": "{{gradeLevelDescriptor}}",
-    
-    {% set pls_to_keep = [namespace ~ 'AssessmentReportingMethodDescriptor#Composite Score'] %}
+    {% endif %}
+
+    {% set pls_to_keep = [source_namespace ~ 'AssessmentReportingMethodDescriptor#Composite Score'] %}
     {% set kept_pls = [] %}
     {% for item in fromjson(v_performance_levels | default('[]', true)) %}
       {% if item.assessmentReportingMethodDescriptor in pls_to_keep %}
@@ -23,17 +46,20 @@
     "performanceLevels": [
       {% for item in kept_pls %}
           {
-            "assessmentReportingMethodDescriptor": "{{namespace}}AssessmentReportingMethodDescriptor#Progress Toward Career Readiness Indicator",
-            "performanceLevelDescriptor": "{{item.performanceLevelDescriptor}}",
+            "assessmentReportingMethodDescriptor": "{{namespace}}/AssessmentReportingMethodDescriptor#Progress Toward Career Readiness Indicator",
+            "performanceLevelDescriptor": "{{to_ns(item.performanceLevelDescriptor)}}",
             "performanceLevelMet": true
           }{% if not loop.last %},{% endif %}
       {% endfor %}
     ],
 
-    {% set subscores_to_remove_from_scores = [namespace ~ 'AssessmentReportingMethodDescriptor#STEM Score',
-                                           namespace ~ 'AssessmentReportingMethodDescriptor#STEM US Rank',
-                                           namespace ~ 'AssessmentReportingMethodDescriptor#STEM Score Range High',
-                                           namespace ~ 'AssessmentReportingMethodDescriptor#STEM Score Range Low',
+    {# STEM scores are moved to the PreACT_STEM objective assessment below #}
+    {% set subscores_to_remove_from_scores = [source_namespace ~ 'AssessmentReportingMethodDescriptor#STEM Score',
+                                           source_namespace ~ 'AssessmentReportingMethodDescriptor#STEM US Rank',
+                                           source_namespace ~ 'AssessmentReportingMethodDescriptor#STEM Score Range High',
+                                           source_namespace ~ 'AssessmentReportingMethodDescriptor#STEM Score Range Low',
+                                           source_namespace ~ 'AssessmentReportingMethodDescriptor#Predicted ACT STEM Score Range High',
+                                           source_namespace ~ 'AssessmentReportingMethodDescriptor#Predicted ACT STEM Score Range Low',
                                            ] %}
     {% set kept_scores = [] %}
     {% for item in fromjson(v_score_results | default('[]', true)) %}
@@ -44,7 +70,7 @@
     "scoreResults": [
       {% for item in kept_scores %}
          {
-            "assessmentReportingMethodDescriptor": "{{item.assessmentReportingMethodDescriptor}}",
+            "assessmentReportingMethodDescriptor": "{{to_ns(item.assessmentReportingMethodDescriptor)}}",
             "resultDatatypeTypeDescriptor": "{{item.resultDatatypeTypeDescriptor.replace('uri://ed-fi.org',descriptor_namespace)}}",
             "result": "{{item.result}}"
          }{% if not loop.last %},{% endif %}
@@ -53,15 +79,16 @@
 
     "studentObjectiveAssessments": [
       {%- set obj_comma = joiner(',') -%}
-      {%- set stem_id = assessment_identifier | replace('-', '') ~ '_STEM' -%}
-      {%- set topline_obj_assess = [[stem_id,
+      {%- set topline_obj_assess = [['PreACT_STEM',
                                    {
                                     'Scale Score':PREACT_STEM_scale_score,
                                     'US Rank':PREACT_STEM_us_rank,
                                     'Scale Score Range High':PREACT_STEM_score_range_high,
-                                    'Scale Score Range Low':PREACT_STEM_score_range_low
+                                    'Scale Score Range Low':PREACT_STEM_score_range_low,
+                                    'Predicted ACT Scale Score High':PREACT_STEM_pred_act_high,
+                                    'Predicted ACT Scale Score Low':PREACT_STEM_pred_act_low
                                    },
-                                   namespace ~ 'AssessmentReportingMethodDescriptor#STEM Score']
+                                   source_namespace ~ 'AssessmentReportingMethodDescriptor#STEM Score']
                                ] -%}
 
       {%- for obj in topline_obj_assess -%}
@@ -71,7 +98,7 @@
             {%- set _= all_score_obj.append([score_name, score_result, 'Percentile' if score_name == 'US Rank' else 'Integer']) -%}
           {%- endif -%}
         {%- endfor -%}
-  
+
       {%- if all_score_obj|length > 0 -%}
       {{ obj_comma() }}
       {
@@ -89,8 +116,8 @@
         "performanceLevels": [
           {%- for level in obj_pls -%}
               {
-                "assessmentReportingMethodDescriptor": "{{namespace}}AssessmentReportingMethodDescriptor#Progress Toward Career Readiness Indicator",
-                "performanceLevelDescriptor": "{{ level.performanceLevelDescriptor }}",
+                "assessmentReportingMethodDescriptor": "{{namespace}}/AssessmentReportingMethodDescriptor#Progress Toward Career Readiness Indicator",
+                "performanceLevelDescriptor": "{{ to_ns(level.performanceLevelDescriptor) }}",
                 "performanceLevelMet": true
               }{%- if not loop.last -%},{%- endif -%}
           {%- endfor -%}
@@ -98,7 +125,7 @@
         "scoreResults": [
          {%- for score in all_score_obj -%}
           {
-            "assessmentReportingMethodDescriptor": "{{namespace}}AssessmentReportingMethodDescriptor#{{score[0]}}",
+            "assessmentReportingMethodDescriptor": "{{namespace}}/AssessmentReportingMethodDescriptor#{{score[0]}}",
             "resultDatatypeTypeDescriptor": "{{descriptor_namespace}}/ResultDatatypeTypeDescriptor#{{score[2]}}",
             "result": "{{score[1]}}"
           }{%- if not loop.last -%},{%- endif -%}
@@ -108,15 +135,34 @@
       {%- endif -%}
       {%- endfor -%}
       {%- for item in fromjson(v_student_objective_assessments | default('[]', true)) -%}
+        {%- set source_code = item.objectiveAssessmentReference.identificationCode.replace('THE-', '').replace('-', '_') -%}
+        {%- set code_suffix = source_code.split('_', 1)[1] if '_' in source_code else source_code -%}
         {{ obj_comma() }}
         {
          "objectiveAssessmentReference": {
            "assessmentIdentifier": "{{ assessment_identifier }}",
-           "identificationCode": "{{ item.objectiveAssessmentReference.identificationCode.replace('THE-', '').replace('-', '_') }}",
+           {#- unmapped codes fall through unchanged so they fail reference validation instead of silently disappearing -#}
+           "identificationCode": "{{ obj_code_xwalk.get(code_suffix, source_code) }}",
            "namespace": "{{ namespace }}"
          },
-         "performanceLevels": {{ item.performanceLevels | default([], true) | tojson }},
-         "scoreResults": {{ item.scoreResults | default([], true) | tojson }}
+         "performanceLevels": [
+           {%- for level in item.performanceLevels | default([], true) -%}
+             {
+               "assessmentReportingMethodDescriptor": "{{ to_ns(level.assessmentReportingMethodDescriptor) }}",
+               "performanceLevelDescriptor": "{{ to_ns(level.performanceLevelDescriptor) }}"
+               {%- if level.performanceLevelMet is defined and level.performanceLevelMet is not none -%}, "performanceLevelMet": {{ level.performanceLevelMet | tojson }}{%- endif -%}
+             }{%- if not loop.last -%},{%- endif -%}
+           {%- endfor -%}
+         ],
+         "scoreResults": [
+           {%- for score in item.scoreResults | default([], true) -%}
+             {
+               "assessmentReportingMethodDescriptor": "{{ to_ns(score.assessmentReportingMethodDescriptor) }}",
+               "resultDatatypeTypeDescriptor": "{{ score.resultDatatypeTypeDescriptor.replace('uri://ed-fi.org', descriptor_namespace) }}",
+               "result": {{ score.result | string | tojson }}
+             }{%- if not loop.last -%},{%- endif -%}
+           {%- endfor -%}
+         ]
         }
       {%- endfor -%}
     ]
