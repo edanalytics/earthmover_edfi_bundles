@@ -140,7 +140,7 @@ For each student assessment, the bundle maps:
 
 - **Scale Score**
 - **Performance Level** (`Level 1`–`Level 4`)
-- **Grade when assessed**
+- **Grade when assessed** (the header grade for first attempts; Twelfth grade for retakes, see 5.4)
 - **Administration date** (from `Date Taken`)
 - **School year** (from `Test Reason`)
 - **Retest indicator**
@@ -161,7 +161,7 @@ Each reporting area carries two results:
 
 | Result | Ed-Fi representation | Values |
 | --- | --- | --- |
-| Percent Points Earned | `scoreResult` (datatype `Percentage`) | Passed through exactly as in the source, including a `%` sign if present (e.g. `30%`) |
+| Percent Points Earned | `scoreResult` (datatype `Percentage`) | Whole-number percent with the `%` sign removed (source `30%` is sent as `30`), so it can be cast to a number downstream |
 | Reporting Area Proficiency | `performanceLevel` | `Above Standard`, `At Standard`, `Below Standard`, `Insufficient to score` |
 
 A reporting area with no values (blank or `N/A`) is omitted from the student record.
@@ -176,6 +176,10 @@ Grade 11 WCAS Summative (RETAKE) Performance
 ```
 
 From this the bundle sets the Ed-Fi `retestIndicatorDescriptor` to `True`, so retake status is preserved downstream.
+
+Retake headers name the grade of the test (11) but not the student's grade. Per OSPI's [WCAP Interpretive Guide](https://wa.portal.cambiumast.com/content/contentresources/en/WCAPInterpretiveGuide.pdf), the WCAS retake is only offered to students enrolled in grade 12, who take the grade 11 assessment. The bundle therefore sets `whenAssessedGradeLevelDescriptor` to **Twelfth grade** for retakes. This relies on OSPI's policy rather than a field in the file; if a future extract includes the student's enrolled grade, it should be used instead.
+
+Grade 12 is in `seeds/gradeLevelDescriptors.csv` only for this purpose. It is filtered out of the assessment's `assessedGradeLevels`, which stay 5, 8 and 11.
 
 ### 5.5 Insufficient to score
 
