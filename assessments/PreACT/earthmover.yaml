@@ -142,7 +142,7 @@ transformations:
     operations:
       # keep the highest level assessment only
       - operation: filter_rows
-        query: "identificationCode != ''"
+        query: "identificationCode != 'PreACT'"
         behavior: exclude
       - operation: add_columns
         columns:
