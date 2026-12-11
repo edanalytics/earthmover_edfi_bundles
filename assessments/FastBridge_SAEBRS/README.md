@@ -12,13 +12,13 @@ This template works with the vendor FastBridge SAEBRS results layout. See the sa
 
 The input CSV should contain:
 - Student demographic columns (Local ID, State ID, First Name, Last Name, Grade, etc.)
-- Season-specific Student and Teacher SAEBRS columns (Total Items, Items Correct, Social/Academic/Emotional subscales, percentiles, risk level, final date)
+- Season-specific SAEBRS columns for the assessment in the file (Total Items, Items Correct, Social/Academic/Emotional subscales, percentiles, risk level, final date)
 - Growth columns between seasons (duplicated once for Student and once for Teacher within each season block)
 
-Student vs Teacher export layouts reverse the order of those blocks. Growth is attributed automatically from the `Assessment` column (`SAEBRS Student` vs `SAEBRS Teacher`); no extra CLI parameter is required.
+Student vs Teacher export layouts reverse the order of those blocks. The `Assessment` column must be `SAEBRS Student` or `SAEBRS Teacher`; it selects the corresponding form's scores, dates, and growth columns. The bundle assumes each export contains results for only that form and ignores the other form's data, even if populated.
 </details>
 
-Sample file: `data/sample_anonymized_file.csv`
+Sample files: `data/sample_anonymized_file_student.csv` and `data/sample_anonymized_file_teacher.csv`
 
 ### CLI Parameters
 
@@ -34,7 +34,7 @@ Sample file: `data/sample_anonymized_file.csv`
 Running earthmover:
 ```bash
 earthmover run -c ./earthmover.yaml -p '{
-"INPUT_FILE": "data/sample_anonymized_file.csv",
+"INPUT_FILE": "data/sample_anonymized_file_student.csv",
 "OUTPUT_DIR": "output/",
 "STATE_FILE": "./runs.csv",
 "STUDENT_ID_NAME": "Local ID",
