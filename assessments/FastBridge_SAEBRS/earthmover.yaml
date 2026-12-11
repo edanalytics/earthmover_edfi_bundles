@@ -263,9 +263,6 @@ transformations:
       - operation: modify_columns
         columns:
           gradeLevelDescriptor: "{%raw%}{%- if value != value -%}{%- else -%}{{value}}{%- endif -%}{%endraw%}"
-      - operation: filter_rows
-        query: "student_unique_id != ''"
-        behavior: include
 
   grade_level_descriptors:
     source: $sources.gradeLevelDescriptors
