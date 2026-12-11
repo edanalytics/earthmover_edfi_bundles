@@ -164,7 +164,7 @@ transformations:
         rows_by: [assessment, assessment_language, district, school, local_id, state_id, fast_id, grade, student_unique_id, season]
         values: melt_value
 
-  cleaned_input:
+  student_assessments:
     source: $transformations.pivoted_by_season
     operations:
       # Pivot omits metrics that were entirely empty in the export; ensure expected cols exist.
@@ -435,6 +435,30 @@ transformations:
         columns:
           edfi_descriptor: academicSubjectDescriptor
 
+  distinct_category_descriptors:
+    source: $sources.assessmentCategoryDescriptors
+    operations:
+      - operation: distinct_rows
+        columns:
+          - namespace
+          - codeValue
+
+  distinct_period_descriptors:
+    source: $sources.assessmentPeriodDescriptors
+    operations:
+      - operation: distinct_rows
+        columns:
+          - namespace
+          - codeValue
+
+  distinct_performance_level_descriptors:
+    source: $sources.performanceLevelDescriptors
+    operations:
+      - operation: distinct_rows
+        columns:
+          - namespace
+          - codeValue
+
 destinations:
   assessments:
     source: $transformations.assessments
@@ -445,11 +469,11 @@ destinations:
     template: ./templates/objectiveAssessments.jsont
     extension: jsonl
   studentAssessments:
-    source: $transformations.cleaned_input
+    source: $transformations.student_assessments
     template: ./templates/studentAssessments.jsont
     extension: jsonl
   assessmentCategoryDescriptors:
-    source: $sources.assessmentCategoryDescriptors
+    source: $transformations.distinct_category_descriptors
     template: ./templates/descriptors.jsont
     extension: jsonl
     linearize: True
@@ -459,12 +483,12 @@ destinations:
     extension: jsonl
     linearize: True
   assessmentPeriodDescriptors:
-    source: $sources.assessmentPeriodDescriptors
+    source: $transformations.distinct_period_descriptors
     template: ./templates/descriptors.jsont
     extension: jsonl
     linearize: True
   performanceLevelDescriptors:
-    source: $sources.performanceLevelDescriptors
+    source: $transformations.distinct_performance_level_descriptors
     template: ./templates/descriptors.jsont
     extension: jsonl
     linearize: True
