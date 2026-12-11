@@ -62,6 +62,13 @@ config:
         {{ melt_variable }}
       {%- endif -%}
     {%- endmacro -%}
+
+    {# Keep only columns for the assessment in this export and remove its form prefix. #}
+    {%- macro normalize_form_variable(col, assessment) -%}
+      {%- set form = {'SAEBRS Student': 'student', 'SAEBRS Teacher': 'teacher'}[assessment].lower() -%}
+      {%- set prefix = 'saebrs_' + form + '_' -%}
+      {%- if col.startswith(prefix) -%}{{ col[prefix | length:] }}{%- endif -%}
+    {%- endmacro -%}
   parameter_defaults:
     OUTPUT_DIR: ./output/
     STUDENT_ID_NAME: 'edFi_studentUniqueID'
@@ -147,191 +154,73 @@ transformations:
           attributed_variable: "{% raw %}{{ attribute_melt_variable(melt_variable, assessment) }}{% endraw %}"
           season: "{% raw %}{{ extract_season(attributed_variable) }}{% endraw %}"
           cleaned_variable: "{% raw %}{{ remove_season(attributed_variable, season) }}{% endraw %}"
+          form_variable: "{% raw %}{{ normalize_form_variable(cleaned_variable, assessment) }}{% endraw %}"
       - operation: filter_rows
-        query: melt_value == '' or cleaned_variable == ''
+        query: melt_value == '' or form_variable == ''
         behavior: exclude
       - operation: distinct_rows
       - operation: pivot
-        cols_by: cleaned_variable
+        cols_by: form_variable
         rows_by: [assessment, assessment_language, district, school, local_id, state_id, fast_id, grade, student_unique_id, season]
         values: melt_value
 
-  student_form:
-    source: $transformations.pivoted_by_season
-    operations:
-      # Pivot omits metrics that were entirely empty in the export; ensure expected cols exist.
-      - operation: add_columns
-        columns:
-          saebrs_student_seba_saebrs_total_items: "{% raw %}{{ coalesce(saebrs_student_seba_saebrs_total_items) }}{% endraw %}"
-          saebrs_student_seba_saebrs_items_correct: "{% raw %}{{ coalesce(saebrs_student_seba_saebrs_items_correct) }}{% endraw %}"
-          saebrs_student_seba_saebrs_social_total_items: "{% raw %}{{ coalesce(saebrs_student_seba_saebrs_social_total_items) }}{% endraw %}"
-          saebrs_student_seba_saebrs_social_items_correct: "{% raw %}{{ coalesce(saebrs_student_seba_saebrs_social_items_correct) }}{% endraw %}"
-          saebrs_student_seba_saebrs_academic_total_items: "{% raw %}{{ coalesce(saebrs_student_seba_saebrs_academic_total_items) }}{% endraw %}"
-          saebrs_student_seba_saebrs_academic_items_correct: "{% raw %}{{ coalesce(saebrs_student_seba_saebrs_academic_items_correct) }}{% endraw %}"
-          saebrs_student_seba_saebrs_emotional_total_items: "{% raw %}{{ coalesce(saebrs_student_seba_saebrs_emotional_total_items) }}{% endraw %}"
-          saebrs_student_seba_saebrs_emotional_items_correct: "{% raw %}{{ coalesce(saebrs_student_seba_saebrs_emotional_items_correct) }}{% endraw %}"
-          saebrs_student_percentile_at_school: "{% raw %}{{ coalesce(saebrs_student_percentile_at_school) }}{% endraw %}"
-          saebrs_student_percentile_at_lea: "{% raw %}{{ coalesce(saebrs_student_percentile_at_lea) }}{% endraw %}"
-          saebrs_student_percentile_at_nation: "{% raw %}{{ coalesce(saebrs_student_percentile_at_nation) }}{% endraw %}"
-          saebrs_student_risk_level: "{% raw %}{{ coalesce(saebrs_student_risk_level) }}{% endraw %}"
-          saebrs_student_final_date: "{% raw %}{{ coalesce(saebrs_student_final_date) }}{% endraw %}"
-          saebrs_student_growth_score_from_fall: "{% raw %}{{ coalesce(saebrs_student_growth_score_from_fall) }}{% endraw %}"
-          saebrs_student_school_growth_percentile_from_fall: "{% raw %}{{ coalesce(saebrs_student_school_growth_percentile_from_fall) }}{% endraw %}"
-          saebrs_student_district_growth_percentile_from_fall: "{% raw %}{{ coalesce(saebrs_student_district_growth_percentile_from_fall) }}{% endraw %}"
-          saebrs_student_national_growth_percentile_from_fall: "{% raw %}{{ coalesce(saebrs_student_national_growth_percentile_from_fall) }}{% endraw %}"
-          saebrs_student_growth_percentile_by_start_score_from_fall: "{% raw %}{{ coalesce(saebrs_student_growth_percentile_by_start_score_from_fall) }}{% endraw %}"
-          saebrs_student_growth_score_from_winter: "{% raw %}{{ coalesce(saebrs_student_growth_score_from_winter) }}{% endraw %}"
-          saebrs_student_school_growth_percentile_from_winter: "{% raw %}{{ coalesce(saebrs_student_school_growth_percentile_from_winter) }}{% endraw %}"
-          saebrs_student_district_growth_percentile_from_winter: "{% raw %}{{ coalesce(saebrs_student_district_growth_percentile_from_winter) }}{% endraw %}"
-          saebrs_student_national_growth_percentile_from_winter: "{% raw %}{{ coalesce(saebrs_student_national_growth_percentile_from_winter) }}{% endraw %}"
-          saebrs_student_growth_percentile_by_start_score_from_winter: "{% raw %}{{ coalesce(saebrs_student_growth_percentile_by_start_score_from_winter) }}{% endraw %}"
-          saebrs_student_growth_score_from_spring: "{% raw %}{{ coalesce(saebrs_student_growth_score_from_spring) }}{% endraw %}"
-          saebrs_student_school_growth_percentile_from_spring: "{% raw %}{{ coalesce(saebrs_student_school_growth_percentile_from_spring) }}{% endraw %}"
-          saebrs_student_district_growth_percentile_from_spring: "{% raw %}{{ coalesce(saebrs_student_district_growth_percentile_from_spring) }}{% endraw %}"
-          saebrs_student_national_growth_percentile_from_spring: "{% raw %}{{ coalesce(saebrs_student_national_growth_percentile_from_spring) }}{% endraw %}"
-          saebrs_student_growth_percentile_by_start_score_from_spring: "{% raw %}{{ coalesce(saebrs_student_growth_percentile_by_start_score_from_spring) }}{% endraw %}"
-          saebrs_student_growth_score_from_screening_period_4: "{% raw %}{{ coalesce(saebrs_student_growth_score_from_screening_period_4) }}{% endraw %}"
-          saebrs_student_school_growth_percentile_from_screening_period_4: "{% raw %}{{ coalesce(saebrs_student_school_growth_percentile_from_screening_period_4) }}{% endraw %}"
-          saebrs_student_district_growth_percentile_from_screening_period_4: "{% raw %}{{ coalesce(saebrs_student_district_growth_percentile_from_screening_period_4) }}{% endraw %}"
-          saebrs_student_national_growth_percentile_from_screening_period_4: "{% raw %}{{ coalesce(saebrs_student_national_growth_percentile_from_screening_period_4) }}{% endraw %}"
-          saebrs_student_growth_percentile_by_start_score_from_screening_period_4: "{% raw %}{{ coalesce(saebrs_student_growth_percentile_by_start_score_from_screening_period_4) }}{% endraw %}"
-      - operation: rename_columns
-        columns:
-          saebrs_student_seba_saebrs_total_items: total_items
-          saebrs_student_seba_saebrs_items_correct: items_correct
-          saebrs_student_seba_saebrs_social_total_items: social_total_items
-          saebrs_student_seba_saebrs_social_items_correct: social_items_correct
-          saebrs_student_seba_saebrs_academic_total_items: academic_total_items
-          saebrs_student_seba_saebrs_academic_items_correct: academic_items_correct
-          saebrs_student_seba_saebrs_emotional_total_items: emotional_total_items
-          saebrs_student_seba_saebrs_emotional_items_correct: emotional_items_correct
-          saebrs_student_percentile_at_school: percentile_at_school
-          saebrs_student_percentile_at_lea: percentile_at_lea
-          saebrs_student_percentile_at_nation: percentile_at_nation
-          saebrs_student_risk_level: risk_level
-          saebrs_student_final_date: administration_date
-          saebrs_student_growth_score_from_fall: growth_score_from_fall
-          saebrs_student_school_growth_percentile_from_fall: school_growth_percentile_from_fall
-          saebrs_student_district_growth_percentile_from_fall: district_growth_percentile_from_fall
-          saebrs_student_national_growth_percentile_from_fall: national_growth_percentile_from_fall
-          saebrs_student_growth_percentile_by_start_score_from_fall: growth_percentile_by_start_score_from_fall
-          saebrs_student_growth_score_from_winter: growth_score_from_winter
-          saebrs_student_school_growth_percentile_from_winter: school_growth_percentile_from_winter
-          saebrs_student_district_growth_percentile_from_winter: district_growth_percentile_from_winter
-          saebrs_student_national_growth_percentile_from_winter: national_growth_percentile_from_winter
-          saebrs_student_growth_percentile_by_start_score_from_winter: growth_percentile_by_start_score_from_winter
-          saebrs_student_growth_score_from_spring: growth_score_from_spring
-          saebrs_student_school_growth_percentile_from_spring: school_growth_percentile_from_spring
-          saebrs_student_district_growth_percentile_from_spring: district_growth_percentile_from_spring
-          saebrs_student_national_growth_percentile_from_spring: national_growth_percentile_from_spring
-          saebrs_student_growth_percentile_by_start_score_from_spring: growth_percentile_by_start_score_from_spring
-          saebrs_student_growth_score_from_screening_period_4: growth_score_from_screening_period_4
-          saebrs_student_school_growth_percentile_from_screening_period_4: school_growth_percentile_from_screening_period_4
-          saebrs_student_district_growth_percentile_from_screening_period_4: district_growth_percentile_from_screening_period_4
-          saebrs_student_national_growth_percentile_from_screening_period_4: national_growth_percentile_from_screening_period_4
-          saebrs_student_growth_percentile_by_start_score_from_screening_period_4: growth_percentile_by_start_score_from_screening_period_4
-      - operation: add_columns
-        columns:
-          assessmentIdentifier: "FastBridge_SAEBRS_Student"
-          form: "Student"
-      - operation: drop_columns
-        columns:
-          - saebrs_teacher_*
-      - operation: filter_rows
-        query: administration_date == '' or administration_date != administration_date
-        behavior: exclude
-
-  teacher_form:
-    source: $transformations.pivoted_by_season
-    operations:
-      # Pivot omits metrics that were entirely empty in the export; ensure expected cols exist.
-      - operation: add_columns
-        columns:
-          saebrs_teacher_seba_saebrs_total_items: "{% raw %}{{ coalesce(saebrs_teacher_seba_saebrs_total_items) }}{% endraw %}"
-          saebrs_teacher_seba_saebrs_items_correct: "{% raw %}{{ coalesce(saebrs_teacher_seba_saebrs_items_correct) }}{% endraw %}"
-          saebrs_teacher_seba_saebrs_social_total_items: "{% raw %}{{ coalesce(saebrs_teacher_seba_saebrs_social_total_items) }}{% endraw %}"
-          saebrs_teacher_seba_saebrs_social_items_correct: "{% raw %}{{ coalesce(saebrs_teacher_seba_saebrs_social_items_correct) }}{% endraw %}"
-          saebrs_teacher_seba_saebrs_academic_total_items: "{% raw %}{{ coalesce(saebrs_teacher_seba_saebrs_academic_total_items) }}{% endraw %}"
-          saebrs_teacher_seba_saebrs_academic_items_correct: "{% raw %}{{ coalesce(saebrs_teacher_seba_saebrs_academic_items_correct) }}{% endraw %}"
-          saebrs_teacher_seba_saebrs_emotional_total_items: "{% raw %}{{ coalesce(saebrs_teacher_seba_saebrs_emotional_total_items) }}{% endraw %}"
-          saebrs_teacher_seba_saebrs_emotional_items_correct: "{% raw %}{{ coalesce(saebrs_teacher_seba_saebrs_emotional_items_correct) }}{% endraw %}"
-          saebrs_teacher_percentile_at_school: "{% raw %}{{ coalesce(saebrs_teacher_percentile_at_school) }}{% endraw %}"
-          saebrs_teacher_percentile_at_lea: "{% raw %}{{ coalesce(saebrs_teacher_percentile_at_lea) }}{% endraw %}"
-          saebrs_teacher_percentile_at_nation: "{% raw %}{{ coalesce(saebrs_teacher_percentile_at_nation) }}{% endraw %}"
-          saebrs_teacher_risk_level: "{% raw %}{{ coalesce(saebrs_teacher_risk_level) }}{% endraw %}"
-          saebrs_teacher_final_date: "{% raw %}{{ coalesce(saebrs_teacher_final_date) }}{% endraw %}"
-          saebrs_teacher_growth_score_from_fall: "{% raw %}{{ coalesce(saebrs_teacher_growth_score_from_fall) }}{% endraw %}"
-          saebrs_teacher_school_growth_percentile_from_fall: "{% raw %}{{ coalesce(saebrs_teacher_school_growth_percentile_from_fall) }}{% endraw %}"
-          saebrs_teacher_district_growth_percentile_from_fall: "{% raw %}{{ coalesce(saebrs_teacher_district_growth_percentile_from_fall) }}{% endraw %}"
-          saebrs_teacher_national_growth_percentile_from_fall: "{% raw %}{{ coalesce(saebrs_teacher_national_growth_percentile_from_fall) }}{% endraw %}"
-          saebrs_teacher_growth_percentile_by_start_score_from_fall: "{% raw %}{{ coalesce(saebrs_teacher_growth_percentile_by_start_score_from_fall) }}{% endraw %}"
-          saebrs_teacher_growth_score_from_winter: "{% raw %}{{ coalesce(saebrs_teacher_growth_score_from_winter) }}{% endraw %}"
-          saebrs_teacher_school_growth_percentile_from_winter: "{% raw %}{{ coalesce(saebrs_teacher_school_growth_percentile_from_winter) }}{% endraw %}"
-          saebrs_teacher_district_growth_percentile_from_winter: "{% raw %}{{ coalesce(saebrs_teacher_district_growth_percentile_from_winter) }}{% endraw %}"
-          saebrs_teacher_national_growth_percentile_from_winter: "{% raw %}{{ coalesce(saebrs_teacher_national_growth_percentile_from_winter) }}{% endraw %}"
-          saebrs_teacher_growth_percentile_by_start_score_from_winter: "{% raw %}{{ coalesce(saebrs_teacher_growth_percentile_by_start_score_from_winter) }}{% endraw %}"
-          saebrs_teacher_growth_score_from_spring: "{% raw %}{{ coalesce(saebrs_teacher_growth_score_from_spring) }}{% endraw %}"
-          saebrs_teacher_school_growth_percentile_from_spring: "{% raw %}{{ coalesce(saebrs_teacher_school_growth_percentile_from_spring) }}{% endraw %}"
-          saebrs_teacher_district_growth_percentile_from_spring: "{% raw %}{{ coalesce(saebrs_teacher_district_growth_percentile_from_spring) }}{% endraw %}"
-          saebrs_teacher_national_growth_percentile_from_spring: "{% raw %}{{ coalesce(saebrs_teacher_national_growth_percentile_from_spring) }}{% endraw %}"
-          saebrs_teacher_growth_percentile_by_start_score_from_spring: "{% raw %}{{ coalesce(saebrs_teacher_growth_percentile_by_start_score_from_spring) }}{% endraw %}"
-          saebrs_teacher_growth_score_from_screening_period_4: "{% raw %}{{ coalesce(saebrs_teacher_growth_score_from_screening_period_4) }}{% endraw %}"
-          saebrs_teacher_school_growth_percentile_from_screening_period_4: "{% raw %}{{ coalesce(saebrs_teacher_school_growth_percentile_from_screening_period_4) }}{% endraw %}"
-          saebrs_teacher_district_growth_percentile_from_screening_period_4: "{% raw %}{{ coalesce(saebrs_teacher_district_growth_percentile_from_screening_period_4) }}{% endraw %}"
-          saebrs_teacher_national_growth_percentile_from_screening_period_4: "{% raw %}{{ coalesce(saebrs_teacher_national_growth_percentile_from_screening_period_4) }}{% endraw %}"
-          saebrs_teacher_growth_percentile_by_start_score_from_screening_period_4: "{% raw %}{{ coalesce(saebrs_teacher_growth_percentile_by_start_score_from_screening_period_4) }}{% endraw %}"
-      - operation: rename_columns
-        columns:
-          saebrs_teacher_seba_saebrs_total_items: total_items
-          saebrs_teacher_seba_saebrs_items_correct: items_correct
-          saebrs_teacher_seba_saebrs_social_total_items: social_total_items
-          saebrs_teacher_seba_saebrs_social_items_correct: social_items_correct
-          saebrs_teacher_seba_saebrs_academic_total_items: academic_total_items
-          saebrs_teacher_seba_saebrs_academic_items_correct: academic_items_correct
-          saebrs_teacher_seba_saebrs_emotional_total_items: emotional_total_items
-          saebrs_teacher_seba_saebrs_emotional_items_correct: emotional_items_correct
-          saebrs_teacher_percentile_at_school: percentile_at_school
-          saebrs_teacher_percentile_at_lea: percentile_at_lea
-          saebrs_teacher_percentile_at_nation: percentile_at_nation
-          saebrs_teacher_risk_level: risk_level
-          saebrs_teacher_final_date: administration_date
-          saebrs_teacher_growth_score_from_fall: growth_score_from_fall
-          saebrs_teacher_school_growth_percentile_from_fall: school_growth_percentile_from_fall
-          saebrs_teacher_district_growth_percentile_from_fall: district_growth_percentile_from_fall
-          saebrs_teacher_national_growth_percentile_from_fall: national_growth_percentile_from_fall
-          saebrs_teacher_growth_percentile_by_start_score_from_fall: growth_percentile_by_start_score_from_fall
-          saebrs_teacher_growth_score_from_winter: growth_score_from_winter
-          saebrs_teacher_school_growth_percentile_from_winter: school_growth_percentile_from_winter
-          saebrs_teacher_district_growth_percentile_from_winter: district_growth_percentile_from_winter
-          saebrs_teacher_national_growth_percentile_from_winter: national_growth_percentile_from_winter
-          saebrs_teacher_growth_percentile_by_start_score_from_winter: growth_percentile_by_start_score_from_winter
-          saebrs_teacher_growth_score_from_spring: growth_score_from_spring
-          saebrs_teacher_school_growth_percentile_from_spring: school_growth_percentile_from_spring
-          saebrs_teacher_district_growth_percentile_from_spring: district_growth_percentile_from_spring
-          saebrs_teacher_national_growth_percentile_from_spring: national_growth_percentile_from_spring
-          saebrs_teacher_growth_percentile_by_start_score_from_spring: growth_percentile_by_start_score_from_spring
-          saebrs_teacher_growth_score_from_screening_period_4: growth_score_from_screening_period_4
-          saebrs_teacher_school_growth_percentile_from_screening_period_4: school_growth_percentile_from_screening_period_4
-          saebrs_teacher_district_growth_percentile_from_screening_period_4: district_growth_percentile_from_screening_period_4
-          saebrs_teacher_national_growth_percentile_from_screening_period_4: national_growth_percentile_from_screening_period_4
-          saebrs_teacher_growth_percentile_by_start_score_from_screening_period_4: growth_percentile_by_start_score_from_screening_period_4
-      - operation: add_columns
-        columns:
-          assessmentIdentifier: "FastBridge_SAEBRS_Teacher"
-          form: "Teacher"
-      - operation: drop_columns
-        columns:
-          - saebrs_student_*
-      - operation: filter_rows
-        query: administration_date == '' or administration_date != administration_date
-        behavior: exclude
-
   cleaned_input:
-    source: $transformations.student_form
+    source: $transformations.pivoted_by_season
     operations:
-      - operation: union
-        sources:
-          - $transformations.teacher_form
+      # Pivot omits metrics that were entirely empty in the export; ensure expected cols exist.
+      - operation: add_columns
+        columns:
+          seba_saebrs_total_items: "{% raw %}{{ coalesce(seba_saebrs_total_items) }}{% endraw %}"
+          seba_saebrs_items_correct: "{% raw %}{{ coalesce(seba_saebrs_items_correct) }}{% endraw %}"
+          seba_saebrs_social_total_items: "{% raw %}{{ coalesce(seba_saebrs_social_total_items) }}{% endraw %}"
+          seba_saebrs_social_items_correct: "{% raw %}{{ coalesce(seba_saebrs_social_items_correct) }}{% endraw %}"
+          seba_saebrs_academic_total_items: "{% raw %}{{ coalesce(seba_saebrs_academic_total_items) }}{% endraw %}"
+          seba_saebrs_academic_items_correct: "{% raw %}{{ coalesce(seba_saebrs_academic_items_correct) }}{% endraw %}"
+          seba_saebrs_emotional_total_items: "{% raw %}{{ coalesce(seba_saebrs_emotional_total_items) }}{% endraw %}"
+          seba_saebrs_emotional_items_correct: "{% raw %}{{ coalesce(seba_saebrs_emotional_items_correct) }}{% endraw %}"
+          percentile_at_school: "{% raw %}{{ coalesce(percentile_at_school) }}{% endraw %}"
+          percentile_at_lea: "{% raw %}{{ coalesce(percentile_at_lea) }}{% endraw %}"
+          percentile_at_nation: "{% raw %}{{ coalesce(percentile_at_nation) }}{% endraw %}"
+          risk_level: "{% raw %}{{ coalesce(risk_level) }}{% endraw %}"
+          final_date: "{% raw %}{{ coalesce(final_date) }}{% endraw %}"
+          growth_score_from_fall: "{% raw %}{{ coalesce(growth_score_from_fall) }}{% endraw %}"
+          school_growth_percentile_from_fall: "{% raw %}{{ coalesce(school_growth_percentile_from_fall) }}{% endraw %}"
+          district_growth_percentile_from_fall: "{% raw %}{{ coalesce(district_growth_percentile_from_fall) }}{% endraw %}"
+          national_growth_percentile_from_fall: "{% raw %}{{ coalesce(national_growth_percentile_from_fall) }}{% endraw %}"
+          growth_percentile_by_start_score_from_fall: "{% raw %}{{ coalesce(growth_percentile_by_start_score_from_fall) }}{% endraw %}"
+          growth_score_from_winter: "{% raw %}{{ coalesce(growth_score_from_winter) }}{% endraw %}"
+          school_growth_percentile_from_winter: "{% raw %}{{ coalesce(school_growth_percentile_from_winter) }}{% endraw %}"
+          district_growth_percentile_from_winter: "{% raw %}{{ coalesce(district_growth_percentile_from_winter) }}{% endraw %}"
+          national_growth_percentile_from_winter: "{% raw %}{{ coalesce(national_growth_percentile_from_winter) }}{% endraw %}"
+          growth_percentile_by_start_score_from_winter: "{% raw %}{{ coalesce(growth_percentile_by_start_score_from_winter) }}{% endraw %}"
+          growth_score_from_spring: "{% raw %}{{ coalesce(growth_score_from_spring) }}{% endraw %}"
+          school_growth_percentile_from_spring: "{% raw %}{{ coalesce(school_growth_percentile_from_spring) }}{% endraw %}"
+          district_growth_percentile_from_spring: "{% raw %}{{ coalesce(district_growth_percentile_from_spring) }}{% endraw %}"
+          national_growth_percentile_from_spring: "{% raw %}{{ coalesce(national_growth_percentile_from_spring) }}{% endraw %}"
+          growth_percentile_by_start_score_from_spring: "{% raw %}{{ coalesce(growth_percentile_by_start_score_from_spring) }}{% endraw %}"
+          growth_score_from_screening_period_4: "{% raw %}{{ coalesce(growth_score_from_screening_period_4) }}{% endraw %}"
+          school_growth_percentile_from_screening_period_4: "{% raw %}{{ coalesce(school_growth_percentile_from_screening_period_4) }}{% endraw %}"
+          district_growth_percentile_from_screening_period_4: "{% raw %}{{ coalesce(district_growth_percentile_from_screening_period_4) }}{% endraw %}"
+          national_growth_percentile_from_screening_period_4: "{% raw %}{{ coalesce(national_growth_percentile_from_screening_period_4) }}{% endraw %}"
+          growth_percentile_by_start_score_from_screening_period_4: "{% raw %}{{ coalesce(growth_percentile_by_start_score_from_screening_period_4) }}{% endraw %}"
+      - operation: rename_columns
+        columns:
+          seba_saebrs_total_items: total_items
+          seba_saebrs_items_correct: items_correct
+          seba_saebrs_social_total_items: social_total_items
+          seba_saebrs_social_items_correct: social_items_correct
+          seba_saebrs_academic_total_items: academic_total_items
+          seba_saebrs_academic_items_correct: academic_items_correct
+          seba_saebrs_emotional_total_items: emotional_total_items
+          seba_saebrs_emotional_items_correct: emotional_items_correct
+          final_date: administration_date
+      - operation: add_columns
+        columns:
+          form: "{% raw %}{{ assessment.replace('SAEBRS ', '') }}{% endraw %}"
+          assessmentIdentifier: "{% raw %}FastBridge_SAEBRS_{{ form }}{% endraw %}"
+      - operation: filter_rows
+        query: administration_date == '' or administration_date != administration_date
+        behavior: exclude
       - operation: map_values
         column: season
         mapping:
