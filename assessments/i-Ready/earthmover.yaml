@@ -12,6 +12,12 @@ config:
     STUDENT_ID_NAME: 'edFi_studentUniqueID' # default to the column added by the apply_xwalk package of student ID xwalking feature
     POSSIBLE_STUDENT_ID_COLUMNS: Student ID,Student State ID
 
+    OBSERVABLE_FIRST_NAME: 'First Name'
+    OBSERVABLE_LAST_NAME: 'Last Name'
+    OBSERVABLE_SCHOOL_IDS: ['School State ID']
+    OBSERVABLE_STUDENT_IDS: ['Student ID', 'Student State ID']
+
+    HASH_APPLIED: true
 
 sources:
   academicSubjectDescriptors:
@@ -92,7 +98,7 @@ transformations:
     source: $sources.input
     operations: []
 
-  iready_student_assessments:
+  student_assessments:
     source: $transformations.input
     operations:
       - operation: duplicate_columns
@@ -154,13 +160,18 @@ transformations:
           Geometry Scale Score: geometry_scale_score
           Geometry Placement: geometry_placement
           Geometry Relative Placement: geometry_relative_placement
-          Baseline Diagnostic (Y/N): baseline_diagnostic
-          Most Recent Diagnostic YTD (Y/N): most_recent_diagnostic
           Duration (min): duration
           Rush Flag: rush_flag
-          Diagnostic Gain: diagnostic_gain
           Grouping: grouping
           Activity Id: activity_id
+      # Starting in SY 2027, i-Ready exports replace 'diagnostic' with 'assessment' in several columns.
+      # The below logic handles cases where 'assessment' OR 'diagnostic' is present in the column names and returns their values to a column following the traditional "diagnostic" convention.
+      # In future, we may want to remove logic to handle the old 'diagnostic columns' and explicitly expect 'assessment'.
+      - operation: add_columns
+        columns:
+          baseline_diagnostic: "{%raw%}{% if __row_data__['Baseline Assessment (Y/N)'] %}{{__row_data__['Baseline Assessment (Y/N)']}}{% else %}{{__row_data__['Baseline Diagnostic (Y/N)']}}{%endif%}{%endraw%}"
+          most_recent_diagnostic: "{%raw%}{% if __row_data__['Most Recent Assessment YTD (Y/N)'] %}{{__row_data__['Most Recent Assessment YTD (Y/N)']}}{% else %}{{__row_data__['Most Recent Diagnostic YTD (Y/N)']}}{%endif%}{%endraw%}" 
+          diagnostic_gain: "{%raw%}{% if __row_data__['Assessment Gain'] %}{{__row_data__['Assessment Gain']}}{% else %}{{__row_data__['Diagnostic Gain']}}{%endif%}{%endraw%}" 
       - operation: modify_columns
         columns:
           school_year: "{%raw%}{{value[-4:]}}{%endraw%}"
@@ -169,12 +180,14 @@ transformations:
           namespace: 'uri://cainc.com/'
           subject: '{% raw %}{% if quantile_measure %}math{% endif %}{% if lexile_measure %}ela{% endif %}{% endraw %}'
           created_stu_assess_id: '{% raw %}{{student_unique_id}}_{{administration_date}}_{{subject}}{% endraw %}'
-          student_assessment_id: '{% raw %}{% if activity_id %}{{activity_id}}{% else %}{{ md5(created_stu_assess_id) }}{% endif %}{% endraw %}'
+          substitution_studentAssessmentIdentifier: "{%raw%}{{created_stu_assess_id}}{%endraw%}"
+          use_derived_studentAssessmentIdentifier: "{%raw%}{%if activity_id %}No{%else%}Yes{%endif%}{%endraw%}"
+          studentAssessmentIdentifier: '{% raw %}{% if activity_id %}{{activity_id}}{% else %}{{ md5(created_stu_assess_id) }}{% endif %}{% endraw %}'
           assessmentIdentifier: '{% raw %}{% if quantile_measure %}CAINC-IREADY-DIAGNOSTIC-MATH{% endif %}{% if lexile_measure %}CAINC-IREADY-DIAGNOSTIC-ELA{% endif %}{% endraw %}'
       - operation: join
         sources:
           - $sources.gradeLevelDescriptors
-        join_type: inner
+        join_type: left
         left_keys: [student_grade, assessmentIdentifier]
         right_keys: [iready_grade, assessmentIdentifier]
 
@@ -269,7 +282,7 @@ destinations:
     extension: jsonl
     linearize: True
   studentAssessments:
-    source: $transformations.iready_student_assessments
+    source: $transformations.student_assessments
     template: ./templates/studentAssessments.jsont
     extension: jsonl
     linearize: True

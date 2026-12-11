@@ -10,6 +10,14 @@ config:
     POSSIBLE_STUDENT_ID_COLUMNS: "Student Id"
     DESCRIPTOR_NAMESPACE: uri://ed-fi.org
 
+    OBSERVABLE_FIRST_NAME: "Student's First Name"
+    OBSERVABLE_LAST_NAME: "Student's Last Name"
+    OBSERVABLE_SCHOOL_IDS: []
+    OBSERVABLE_STUDENT_IDS: ['Student Id']
+
+    STUDENT_UNIQUE_ID_IN_STUDENT_ASSESSMENT_IDENTIFIER: true
+    HASH_APPLIED: true
+
 sources:
   input:
     file: ${INPUT_FILE}
@@ -41,7 +49,7 @@ transformations:
     source: $sources.input
     operations: []
 
-  cleaned_input:
+  student_assessments:
     source: $transformations.input
     operations:
       - operation: duplicate_columns
@@ -53,6 +61,10 @@ transformations:
           Init District Id: InitDistrictId
       - operation: melt
         id_vars: [SchoolYear, "District Name", "School Name", "Classroom Name", "Student's First Name", "Student's Last Name", InitDistrictId, "Student Id", studentUniqueId]
+      # Remove rows with empty or NaN melt_value (i.e. no data for that metric)
+      - operation: filter_rows
+        query: "melt_value == '' or melt_value != melt_value "
+        behavior: exclude
       # Parse the column name: {Assessment}/{Objective...}/{Window}/{Metric}
       # Español objectives contain '/' so we parse from both ends
       - operation: add_columns
@@ -69,6 +81,9 @@ transformations:
       - operation: filter_rows
         query: "metric in ['Score', 'Tier', 'AdministrationDate']"
         behavior: include
+      - operation: drop_columns
+        columns:
+          - melt_variable
       - operation: pivot
         cols_by: metric
         rows_by: [SchoolYear, "District Name", "School Name", "Classroom Name", "Student's First Name", "Student's Last Name", InitDistrictId, "Student Id", studentUniqueId, assessment, objective, TimeWindow]
@@ -85,6 +100,7 @@ transformations:
           schoolYearFormatted: "{%raw%}{{ SchoolYear.split('-')[1] | int }}{%endraw%}"
       - operation: add_columns
         columns:
+          substitution_studentAssessmentIdentifier: "{%raw%}{{ AssessmentIdentifier ~ '-' ~ studentUniqueId ~ '-' ~ AdministrationDate }}{%endraw%}"
           studentAssessmentIdentifier: "{%raw%}{{ md5(AssessmentIdentifier ~ '-' ~ studentUniqueId ~ '-' ~ AdministrationDate) }}{%endraw%}"
       - operation: rename_columns
         columns:
@@ -212,7 +228,7 @@ transformations:
 
 destinations:
   studentAssessments:
-    source: $transformations.cleaned_input
+    source: $transformations.student_assessments
     template: ./templates/studentAssessments.jsont
     extension: jsonl
   assessments:
@@ -240,6 +256,6 @@ destinations:
     extension: jsonl
     linearize: True
   studentAssessmentEducationOrganizationAssociations:
-    source: $transformations.cleaned_input
+    source: $transformations.student_assessments
     template: ./templates/studentAssessmentEducationOrganizationAssociations.jsont
     extension: jsonl

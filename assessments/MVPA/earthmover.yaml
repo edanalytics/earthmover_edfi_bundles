@@ -9,21 +9,22 @@ config:
   show_graph: False
   show_stacktrace: true
   macros: >
-    {% macro clean_reading_title(title) -%}
-    {%- if title.endswith('ELA') -%} {{title | replace('ELA', 'Reading')}}
-    {%- else -%}{{title}}
-    {%- endif -%}
+    {% macro get_assessment_identifier(test_id) -%}
+      MVPA_{{ test_id[2:6] | string}}
     {%- endmacro %}
-
-    {%- macro get_assessment_identifier(test_id) -%}
-    MVPA_{{ test_id[2:6] | string}}
-    {%- endmacro -%}
-
   parameter_defaults:
     STUDENT_ID_NAME: 'edFi_studentUniqueID' # default to the column added by the apply_xwalk package of student ID xwalking feature
-    POSSIBLE_STUDENT_ID_COLUMNS: StudentID
+    POSSIBLE_STUDENT_ID_COLUMNS: StuNumber,StuStateID
     DESCRIPTOR_NAMESPACE: uri://ed-fi.org
     EDFI_DS_VERSION: '4'
+
+    OBSERVABLE_FIRST_NAME: 'FirstName'
+    OBSERVABLE_LAST_NAME: 'LastName'
+    OBSERVABLE_SCHOOL_IDS: ['SchoolID', 'SchID']
+    OBSERVABLE_STUDENT_IDS: ['StudentID', 'StuNumber', 'StuStateID']
+
+    STUDENT_UNIQUE_ID_IN_STUDENT_ASSESSMENT_IDENTIFIER: true
+    HASH_APPLIED: true
 
 sources:
   academicSubjectDescriptors:
@@ -55,9 +56,12 @@ transformations:
     source: $sources.input
     operations: []
 
-  clean_results:
+  student_assessments:
     source: $transformations.input
     operations:
+      - operation: duplicate_columns
+        columns: 
+          ${STUDENT_ID_NAME}: student_unique_id
       - operation: add_columns
         columns:
           assessmentIdentifier: "{%raw%}{{ get_assessment_identifier(TestID) }}{%endraw%}"
@@ -69,25 +73,26 @@ transformations:
           - assessmentIdentifier
         right_keys:
           - assessmentIdentifier
-      - operation: rename_columns
-        columns:
-          SchoolYear: schoolYear
-          TestDate: adminDate
-      - operation: duplicate_columns
-        columns: 
-          ${STUDENT_ID_NAME}: studentUniqueId
       - operation: combine_columns
         columns:
-          - StudentID
-          - adminDate
-          - assessmentTitle
+          - student_unique_id
+          - TestDate
+          - assessmentIdentifier
         new_column: studentAssessmentIdentifier
         separator: '-'
+      - operation: add_columns
+        columns:
+          substitution_studentAssessmentIdentifier: "{%raw%}{{studentAssessmentIdentifier}}{%endraw%}"
       - operation: modify_columns
         columns:
           studentAssessmentIdentifier: "{%raw%}{{ md5(studentAssessmentIdentifier) }}{%endraw%}"
-          schoolYear: "{%raw%}{{ schoolYear[:4] | int +1 }}{%endraw%}"
-      
+          SchoolYear: "{%raw%}{{ SchoolYear[:4] | int +1 }}{%endraw%}"
+      - operation: snake_case_columns
+      - operation: rename_columns
+        columns:
+          substitution_student_assessment_identifier: substitution_studentAssessmentIdentifier
+          student_assessment_identifier: studentAssessmentIdentifier
+
 
   grade_level_descriptors:
     source: $sources.gradeLevelDescriptors
@@ -113,6 +118,7 @@ transformations:
       - operation: modify_columns
         columns:
           grade_json: "{%raw%}{{value.rstrip().rstrip(',')}}{%endraw%}"
+      - operation: snake_case_columns
 
   academic_subject_descriptors:
     source: $sources.academicSubjectDescriptors
@@ -138,34 +144,32 @@ transformations:
       - operation: modify_columns
         columns:
           subject_json: "{%raw%}{{value.rstrip().rstrip(',')}}{%endraw%}"
+      - operation: snake_case_columns
 
   assessments:
-    source: $transformations.clean_results
+    source: $transformations.student_assessments
     operations:
       - operation: distinct_rows
-        column: assessmentIdentifier
+        column: assessment_identifier
       - operation: keep_columns
         columns:
-          - assessmentIdentifier
-          - assessmentTitle
-          - assessmentFamily
+          - assessment_identifier
+          - assessment_family
           - namespace
-          - assessmentCategoryDescriptor
-      - operation: modify_columns
-        columns:
-          assessmentTitle: "{%raw%}MVPA - {{ clean_reading_title(assessmentTitle) }}{%endraw%}"
+          - assessment_title
+          - assessment_category_descriptor
       - operation: join
         sources:
           - $transformations.grade_level_descriptors
         join_type: inner
-        left_key: assessmentIdentifier
-        right_key: assessmentIdentifier
+        left_key: assessment_identifier
+        right_key: assessment_identifier
       - operation: join
         sources:
           - $transformations.academic_subject_descriptors
         join_type: inner
-        left_key: assessmentIdentifier
-        right_key: assessmentIdentifier
+        left_key: assessment_identifier
+        right_key: assessment_identifier
 
 destinations:
   assessments:
@@ -185,6 +189,6 @@ destinations:
     template: ./templates/descriptors.jsont
     extension: jsonl
   studentAssessments:
-    source: $transformations.clean_results
+    source: $transformations.student_assessments
     template: ./templates/studentAssessments.jsont
     extension: jsonl
