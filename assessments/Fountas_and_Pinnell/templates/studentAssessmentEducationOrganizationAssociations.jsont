@@ -1,0 +1,15 @@
+{
+      "educationOrganizationAssociationTypeDescriptor": "{{descriptor_namespace_override}}/EducationOrganizationAssociationTypeDescriptor#Enrollment",
+      "educationOrganizationReference": {
+        "educationOrganizationId": {{ SchoolCode }}
+      },
+      "schoolYearTypeReference": {
+        "schoolYear": {{SchoolYear}}
+      },
+      "studentAssessmentReference": {
+        "assessmentIdentifier": "{{ assessmentIdentifier }}",
+        "namespace": "{{ namespace }}",
+        "studentAssessmentIdentifier": "{{ studentAssessmentIdentifier }}",
+        "studentUniqueId": "{{ student_unique_id }}"
+      }
+}

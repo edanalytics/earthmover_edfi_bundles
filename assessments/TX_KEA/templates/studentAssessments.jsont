@@ -1,5 +1,5 @@
 {
-    "studentAssessmentIdentifier": "{{ md5(generated_test_id) }}",
+    "studentAssessmentIdentifier": "{{ studentAssessmentIdentifier }}",
     "assessmentReference": {
       "assessmentIdentifier": "{{ subject_assessment_id }}",
       "namespace": "uri://www.cliengage.org/tx-kea/assessment"
@@ -17,7 +17,7 @@
       {
         "assessmentReportingMethodDescriptor": "uri://www.cliengage.org/tx-kea/assessment/AssessmentReportingMethodDescriptor#Cut Point",
         "resultDatatypeTypeDescriptor":"uri://ed-fi.org/ResultDatatypeTypeDescriptor#Level",
-        "performanceLevelDescriptor": "uri://ed-fi.org/ResultDatatypeTypeDescriptor#{{ subject_cut_point }}",
+        "performanceLevelDescriptor": "uri://www.cliengage.org/tx-kea/assessment/PerformanceLevelDescriptor#{{ subject_cut_point }}",
         "performanceLevelMet": true
       }
       {%- endif -%}
