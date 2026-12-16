@@ -82,7 +82,7 @@ transformations:
     source: $sources.input
     operations: []
 
-  cleaned_input:
+  student_assessments:
     source: $transformations.input
     operations:
       - operation: duplicate_columns
@@ -343,7 +343,7 @@ destinations:
     template: ./templates/objectiveAssessments.jsont
     extension: jsonl
   studentAssessments:
-    source: $transformations.cleaned_input
+    source: $transformations.student_assessments
     template: ./templates/studentAssessments.jsont
     extension: jsonl
   assessmentCategoryDescriptors:
