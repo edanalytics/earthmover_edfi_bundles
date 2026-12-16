@@ -9,8 +9,14 @@ config:
     OUTPUT_DIR: output
     ASSESSMENT_BUNDLE_BRANCH: main
     EDFI_STUDENT_ID_TYPES: Local,School,District,State
+    # Identify the wrapper so that bundles can reference if needed
+    EARTHMOVER_WRAPPER: student_id
 
 packages:
+  {#
+    DO NOT CHANGE the order of these packages - this would change which
+    takes precedence over which, and could break some bundles.
+  #}
   ${ASSESSMENT_BUNDLE}:
     git: https://github.com/edanalytics/earthmover_edfi_bundles.git
     branch: ${ASSESSMENT_BUNDLE_BRANCH}

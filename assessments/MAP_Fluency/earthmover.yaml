@@ -6,6 +6,14 @@ config:
   state_file: ${STATE_FILE}
   show_graph: False
   show_stacktrace: True
+  macros: >
+      {% macro build_test_type(test_type, result_type) -%}
+      {%- if test_type and test_type | length -%}{{ test_type | replace(' ' , '-') }}
+      {%- elif result_type == 'Oral Reading' -%}Adaptive-Oral-Reading
+      {%- elif result_type == 'Dyslexia Screener' -%}Foundational-Skills-with-Dyslexia-Screener
+      {%- else -%}{{ result_type | replace(' ' , '-') }}
+      {%- endif -%}
+      {%- endmacro %}
   parameter_defaults:
     source_encoding: latin-1
     STATE_FILE: ./runs.csv
@@ -16,6 +24,11 @@ config:
     POSSIBLE_STUDENT_ID_COLUMNS: StudentID
     DESCRIPTOR_NAMESPACE: uri://ed-fi.org
 
+    OBSERVABLE_SCHOOL_IDS: []
+    OBSERVABLE_STUDENT_IDS: ['StudentID']
+
+    HASH_APPLIED: true
+
 sources:
   assessments:
     file: ./seeds/assessments.csv
@@ -25,6 +38,12 @@ sources:
     header_rows: 1
   performanceLevelDescriptors:
     file: ./seeds/performanceLevelDescriptors.csv
+    header_rows: 1
+  academicSubjectDescriptors:
+    file: ./seeds/academicSubjectDescriptors.csv
+    header_rows: 1
+  assessmentCategoryDescriptors:
+    file: ./seeds/assessmentCategoryDescriptors.csv
     header_rows: 1
   assessmentReportingMethodDescriptors:
     file: ./seeds/assessmentReportingMethodDescriptors.csv
@@ -38,6 +57,7 @@ sources:
 
   input:
     file: ${INPUT_FILE}
+    type: ${INPUT_FILETYPE}
     header_rows: 1
 
 transformations:
@@ -45,7 +65,14 @@ transformations:
     source: $sources.input
     operations: []
 
-  nwea_map_student_assessment:
+  language_descriptors:
+    source: $sources.languageDescriptors
+    operations:
+      - operation: rename_columns
+        columns:
+          edfi_descriptor: languageDescriptor
+
+  student_assessments:
     source: $transformations.input
     operations:
       - operation: duplicate_columns
@@ -54,7 +81,8 @@ transformations:
       - operation: add_columns
         columns:
           school_year: "{%raw%}{{TermName[-4:]}}{%endraw%}"
-          assessment_identifier: "{%raw%}NWEA-Map-Fluency-{{ AssignedTestType | replace(' ' ,'-') }}{%endraw%}"
+          # assessment_identifier: "{%raw%}NWEA-Map-Fluency-{{ build_test_type(AssignedTestType, ResultType)}}{%endraw%}"
+          assessment_identifier: "{%raw%}NWEA-Map-Fluency-{{ (AssignedTestType or 'Unknown') | replace(' ' , '-') }}{%endraw%}"
           namespace: "uri://www.nwea.org/mapFluency/Assessment"
           descriptor_namespace: ${DESCRIPTOR_NAMESPACE}
       - operation: date_format
@@ -84,6 +112,11 @@ transformations:
         columns:
           generated_test_id: "{%raw%}{{value}}_{{sequence_number}}{%endraw%}"
           grade: "{%raw%}{{value}}{%endraw%}"
+      - operation: add_columns
+        columns:
+          substitution_studentAssessmentIdentifier: "{%raw%}{{generated_test_id}}{%endraw%}"
+          use_derived_studentAssessmentIdentifier: "{%raw%}{% if TestID is not none and TestID | length%}No{%else%}Yes{%endif%}{%endraw%}"
+          studentAssessmentIdentifier: "{%raw%}{% if TestID is not none and TestID | length%}{{TestID}}{%else%}{{ md5(generated_test_id) }}{%endif%}{%endraw%}"
       - operation: join
         sources:
           - $sources.gradeLevelDescriptors
@@ -92,8 +125,8 @@ transformations:
         right_key: grade
       - operation: join
         sources:
-          - $sources.languageDescriptors
-        join_type: inner
+          - $transformations.language_descriptors
+        join_type: left
         left_key: language
         right_key: language
 
@@ -123,7 +156,7 @@ transformations:
           grade_json: >
             {%raw-%}
             {
-              "gradeLevelDescriptor": "{{gradeLevelDescriptor}}"
+              "gradeLevelDescriptor": "{{edfi_descriptor}}"
             },
             {%endraw%}
       - operation: modify_columns
@@ -140,6 +173,29 @@ transformations:
         columns:
           grade_json: "{%raw%}{{value.rstrip().rstrip(',')}}{%endraw%}"
 
+  academic_subject_descriptors:
+    source: $sources.academicSubjectDescriptors
+    operations:
+      - operation: add_columns
+        columns:
+          subject_json: >
+              {%raw-%}  
+              {
+                "academicSubjectDescriptor": "{{edfi_descriptor}}"
+              },
+              {%-endraw%}
+      - operation: modify_columns
+        columns:
+          subject_json: "{%raw%}{{subject_json | replace('\n', '')-}}{%endraw%}"
+      - operation: group_by
+        group_by_columns:
+          - assessmentIdentifier
+        create_columns: 
+          subject_json: agg(subject_json,)
+      - operation: modify_columns
+        columns:
+          subject_json: "{%raw%}{{value.rstrip().rstrip(',')}}{%endraw%}"
+
   assessments:
     source: $sources.assessments
     operations:
@@ -149,13 +205,25 @@ transformations:
         join_type: inner
         left_key: assessmentFamily
         right_key: assessmentFamily
+      - operation: join
+        sources:
+          - $transformations.academic_subject_descriptors
+        join_type: inner
+        left_key: assessmentIdentifier
+        right_key: assessmentIdentifier
+      - operation: join
+        sources:
+          - $sources.assessmentCategoryDescriptors
+        join_type: inner
+        left_key: assessmentIdentifier
+        right_key: assessmentIdentifier
       - operation: add_columns
         columns:
           descriptor_namespace: ${DESCRIPTOR_NAMESPACE}
 
 destinations:
   studentAssessments:
-    source: $transformations.nwea_map_student_assessment
+    source: $transformations.student_assessments
     template: ./templates/studentAssessments.jsont
     extension: jsonl
     linearize: True
