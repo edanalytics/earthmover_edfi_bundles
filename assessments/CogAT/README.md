@@ -7,39 +7,25 @@ This is an earthmover bundle created from the following Ed-Fi Data Import Tool m
 
 To run this bundle, please add your own source file(s):
 <details>
-<summary><code>data/cogat_export.txt</code></summary>
-This bundle currently works with CogAT 7 & 8. It assumes you are working with a fixed-width text file exported from Riverside Insights DataManager with a total row length of 5682 characters.
+<summary><code>data/cogat_export.txt</code> or <code>data/cogat_export.csv</code></summary>
+This bundle works with CogAT 7 & 8 and takes two files. There is a sample of each in `data/`:
+
+| File | Source |
+| --- | --- |
+| `.txt` | the canonical export from the vendor; layout in `fwf_to_csv_xwalks/cogat_fwf_xwalk.csv` |
+| `.csv` | `input_student_id_no_match.csv` from a previous run, with the student IDs corrected |
+
 
 </details>
-<details>
-<summary><code>seeds/student_ids.csv</code></summary>
-This is a crosswalk file for translating the student IDs in the assessment CSVs to student IDs in Ed-Fi (one may be a state ID and the other a district ID, for example).
 
-This file is **optional**. If one of the existing student IDs within the assessment
-file maps to Ed-Fi's `studentUniqueId`, you can omit the crosswalk file and specify 
-which column to use (e.g. `StudentID` or `Secondary_Student_ID`).
-
-If neither of these match Ed-Fi's `studentUniqueId`, see the CLI parameters section below.
-
-Required columns:
-   - `student_id_from`
-   - `student_id_to`
-</details>
-
-Once your input files are in place, you need to transform the fixed-width CogAT data into a CSV. This bundle includes a script and configuration file that accomplish this:
-
-```bash
-python3 util/preprocessing.py data/cogat_export.txt util/cogat_format.csv
-```
-
-This will output `cogat_export.csv`, which can be used as input to Earthmover. Run the following command:
+Once your input files are in place, run the following command:
 ```bash
 earthmover run -c ./earthmover.yaml -p '{
 "STATE_FILE": "./runs.csv",
-"INPUT_FILE": "data/sample_anonymized_file.csv",
+"INPUT_FILE": "data/sample_anonymized_file.txt",
 "OUTPUT_DIR": "output/",
-"SCHOOL_YEAR" : "2023",
-"STUDENT_ID_NAME" : "Student_ID"}'
+"API_YEAR" : "2023",
+"STUDENT_ID_NAME" : "student_id"}'
 ```
 The value for `STUDENT_ID_NAME` may vary
 
@@ -55,4 +41,5 @@ lightbeam validate+send -c ./lightbeam.yaml -p '{
 
 ### Maintenance notes
 
+  - We read the FWF slightly differently from how Riverside defines its fields. Essentially, the vendor packs multiple scores into individual column; if you read these in as single fields, you have to then unpack the scores in the bundle. We instead define a slightly different colspec so that those columns are read in as unpacked scores. This is safer (it's hard to control how Pandas' `read_fwf` will handle blanks, etc) and makes it easier to accommodate both the FWF and the CSV input formats.
   - The seed file `seeds/performanceLevelDescriptors.csv` was generated using the script `util/generate_pl_descriptors.py`. This was done to ensure that all possible CogAT [Ability Profiles](https://riversideinsights.com/citc/profile-finder) would be represented. If, in a future edition of the test, the set of possible Ability Profiles changes, this script will need to be modified.

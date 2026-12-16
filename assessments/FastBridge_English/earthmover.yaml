@@ -7,23 +7,59 @@ config:
   state_file: ${STATE_FILE}
   show_graph: false
   show_stacktrace: true
+  macros: >
+    {# Extract season from column name. If it's a season-to-season column, use the second season. #}
+    {%- macro extract_season(col) -%}
+      {%- set seasons = ['fall', 'winter', 'spring', 'screening_period_4', 'screening_period_5'] -%}
+      {%- set search_str = col.split('_to_', 1)[1] if '_to_' in col else col -%}
+      {%- set found = [] -%}
+      {%- for s in seasons -%}
+        {%- if found | length == 0 -%}
+          {%- set prefix = s + '_' -%}
+          {%- if (search_str | length >= prefix | length and search_str[:prefix | length] == prefix) or search_str == s -%}
+            {%- set _ = found.append(s) -%}
+          {%- endif -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ found[0] if found | length > 0 else '' }}
+    {%- endmacro -%}
+
+    {# Remove season from column name to standardize for the pivot. #}
+    {%- macro remove_season(col, season) -%}
+      {%- if season | length > 0 -%}
+        {%- if '_to_' in col -%}
+          {{ col.replace('_to_' + season, '') }}
+        {%- else -%}
+          {{ col[season | length + 1:] if col.startswith(season + '_') else ('' if col == season else col) }}
+        {%- endif -%}
+      {%- else -%}
+        {{ col }}
+      {%- endif -%}
+    {%- endmacro -%}
   parameter_defaults:
     # You can set these values at the command line or leave the defaults
     OUTPUT_DIR: ./output/
     STUDENT_ID_NAME: 'edFi_studentUniqueID' # default to the column added by the apply_xwalk package of student ID xwalking feature
     POSSIBLE_STUDENT_ID_COLUMNS: Local ID,State ID
     DESCRIPTOR_NAMESPACE: uri://ed-fi.org
-    SCHOOL_YEAR: 2024
+    API_YEAR: 2024
+
+    OBSERVABLE_FIRST_NAME: 'First Name'
+    OBSERVABLE_LAST_NAME: 'Last Name'
+    OBSERVABLE_BIRTH_DATE: 'DOB'
+    OBSERVABLE_BIRTH_DATE_FORMAT: '%m/%d/%Y'
+    OBSERVABLE_SCHOOL_IDS: []
+    OBSERVABLE_STUDENT_IDS: ['Local ID', 'State ID']
+
+    STUDENT_UNIQUE_ID_IN_STUDENT_ASSESSMENT_IDENTIFIER: true
+    HASH_APPLIED: true
 
 sources:
   input:
     file: ${INPUT_FILE} # Path to the input CSV file
     header_rows: 1
-  assessments:
-    file: ./seeds/assessments.csv
-    header_rows: 1
-  assessmentReportingMethodDescriptors:
-    file: ./seeds/assessmentReportingMethodDescriptors.csv
+  academicSubjectDescriptors:
+    file: ./seeds/academicSubjectDescriptors.csv
     header_rows: 1
   assessmentCategoryDescriptors:
     file: ./seeds/assessmentCategoryDescriptors.csv
@@ -31,17 +67,23 @@ sources:
   assessmentPeriodDescriptors:
     file: ./seeds/assessmentPeriodDescriptors.csv
     header_rows: 1
-  objectiveAssessments:
-    file: ./seeds/objectiveAssessments.csv
+  assessmentReportingMethodDescriptors:
+    file: ./seeds/assessmentReportingMethodDescriptors.csv
     header_rows: 1
-  performanceLevelDescriptors:
-    file: ./seeds/performanceLevelDescriptors.csv
+  assessments:
+    file: ./seeds/assessments.csv
     header_rows: 1
   gradeLevelDescriptors:
     file: ./seeds/gradeLevelDescriptors.csv
     header_rows: 1
+  objectiveAssessments:
+    file: ./seeds/objectiveAssessments.csv
+    header_rows: 1
   objectiveAssessmentScores:
     file: ./seeds/objectiveAssessmentScores.csv
+    header_rows: 1
+  performanceLevelDescriptors:
+    file: ./seeds/performanceLevelDescriptors.csv
     header_rows: 1
 
 
@@ -50,43 +92,160 @@ transformations:
     source: $sources.input
     operations: []
 
-  # Clean and prepare input data
-  cleaned_input:
+  student_assessments:
     source: $transformations.input
     operations:
-      # Duplicate key columns for easier template access
       - operation: duplicate_columns
         columns:
-          Final_Date: administrationDate
-          ${STUDENT_ID_NAME}: studentUniqueId
-      # Convert column names to snake_case for easier template access
+          ${STUDENT_ID_NAME}: student_unique_id
       - operation: snake_case_columns
-      # Add required columns
+      - operation: drop_columns
+        columns:
+          - state
+          - first_name
+          - last_name
+          - gender
+          - dob
+          - race
+          - special_ed_status
+          - unnamed_*
+          - "*error*"
+          - growth_score_from_*_to_*_1
+          - growth_score_from_*_to_*_2
+          - growth_score_from_*_to_*_3
+          - growth_score_from_*_to_*_4
+          - growth_score_from_*_to_*_5
+          - growth_score_from_*_to_*_6
+          - growth_score_from_*_to_*_7
+          - growth_score_from_*_to_*_8
+          - growth_score_from_*_to_*_9
+          - growth_score_from_*_to_*_10
+          - growth_score_from_*_to_*_11
+          - growth_score_from_*_to_*_12
+          - growth_score_from_*_to_*_13
+          - growth_score_from_*_to_*_14
+          - growth_score_from_*_to_*_15
+          - growth_score_from_*_to_*_16
+          - growth_score_from_*_to_*_17
+          - school_growth_percentile_from_*_to_*_1
+          - school_growth_percentile_from_*_to_*_2
+          - school_growth_percentile_from_*_to_*_3
+          - school_growth_percentile_from_*_to_*_4
+          - school_growth_percentile_from_*_to_*_5
+          - school_growth_percentile_from_*_to_*_6
+          - school_growth_percentile_from_*_to_*_7
+          - school_growth_percentile_from_*_to_*_8
+          - school_growth_percentile_from_*_to_*_9
+          - school_growth_percentile_from_*_to_*_10
+          - school_growth_percentile_from_*_to_*_11
+          - school_growth_percentile_from_*_to_*_12
+          - school_growth_percentile_from_*_to_*_13
+          - school_growth_percentile_from_*_to_*_14
+          - school_growth_percentile_from_*_to_*_15
+          - school_growth_percentile_from_*_to_*_16
+          - school_growth_percentile_from_*_to_*_17
+          - district_growth_percentile_from_*_to_*_1
+          - district_growth_percentile_from_*_to_*_2
+          - district_growth_percentile_from_*_to_*_3
+          - district_growth_percentile_from_*_to_*_4
+          - district_growth_percentile_from_*_to_*_5
+          - district_growth_percentile_from_*_to_*_6
+          - district_growth_percentile_from_*_to_*_7
+          - district_growth_percentile_from_*_to_*_8
+          - district_growth_percentile_from_*_to_*_9
+          - district_growth_percentile_from_*_to_*_10
+          - district_growth_percentile_from_*_to_*_11
+          - district_growth_percentile_from_*_to_*_12
+          - district_growth_percentile_from_*_to_*_13
+          - district_growth_percentile_from_*_to_*_14
+          - district_growth_percentile_from_*_to_*_15
+          - district_growth_percentile_from_*_to_*_16
+          - district_growth_percentile_from_*_to_*_17
+          - national_growth_percentile_from_*_to_*_1
+          - national_growth_percentile_from_*_to_*_2
+          - national_growth_percentile_from_*_to_*_3
+          - national_growth_percentile_from_*_to_*_4
+          - national_growth_percentile_from_*_to_*_5
+          - national_growth_percentile_from_*_to_*_6
+          - national_growth_percentile_from_*_to_*_7
+          - national_growth_percentile_from_*_to_*_8
+          - national_growth_percentile_from_*_to_*_9
+          - national_growth_percentile_from_*_to_*_10
+          - national_growth_percentile_from_*_to_*_11
+          - national_growth_percentile_from_*_to_*_12
+          - national_growth_percentile_from_*_to_*_13
+          - national_growth_percentile_from_*_to_*_14
+          - national_growth_percentile_from_*_to_*_15
+          - national_growth_percentile_from_*_to_*_16
+          - national_growth_percentile_from_*_to_*_17
+          - growth_percentile_by_start_score_from_*_to_*_1
+          - growth_percentile_by_start_score_from_*_to_*_2
+          - growth_percentile_by_start_score_from_*_to_*_3
+          - growth_percentile_by_start_score_from_*_to_*_4
+          - growth_percentile_by_start_score_from_*_to_*_5
+          - growth_percentile_by_start_score_from_*_to_*_6
+          - growth_percentile_by_start_score_from_*_to_*_7
+          - growth_percentile_by_start_score_from_*_to_*_8
+          - growth_percentile_by_start_score_from_*_to_*_9
+          - growth_percentile_by_start_score_from_*_to_*_10
+          - growth_percentile_by_start_score_from_*_to_*_11
+          - growth_percentile_by_start_score_from_*_to_*_12
+          - growth_percentile_by_start_score_from_*_to_*_13
+          - growth_percentile_by_start_score_from_*_to_*_14
+          - growth_percentile_by_start_score_from_*_to_*_15
+          - growth_percentile_by_start_score_from_*_to_*_16
+          - growth_percentile_by_start_score_from_*_to_*_17
+      - operation: melt
+        id_vars: [assessment, assessment_language, district, school, local_id, state_id, fast_id, grade, student_unique_id]
+      - operation: add_columns
+        columns:
+          season: "{% raw %}{{ extract_season(melt_variable) }}{% endraw %}"
+          cleaned_variable: "{% raw %}{{ remove_season(melt_variable, season) }}{% endraw %}"
+      - operation: filter_rows
+        query: melt_value == ''
+        behavior: exclude
+      - operation: distinct_rows
+      - operation: pivot
+        cols_by: cleaned_variable
+        rows_by: [assessment, assessment_language, district, school, local_id, state_id, fast_id, grade, student_unique_id, season]
+        values: melt_value
+      - operation: duplicate_columns
+        columns:
+          early_reading_english_final_date: administration_date
+      - operation: filter_rows
+        query: administration_date == '' or administration_date != administration_date
+        behavior: exclude
+      - operation: map_values
+        column: season
+        mapping:
+          fall: Fall
+          winter: Winter
+          spring: Spring
+          screening_period_4: Screening Period 4
+          screening_period_5: Screening Period 5
       - operation: add_columns
         columns:
           assessmentIdentifier: "FastBridge_earlyReading"
           namespace: "uri://fastbridge.org/assessment"
           descriptor_namespace: ${DESCRIPTOR_NAMESPACE}
-      # Create unique student assessment ID
+          school_year: ${API_YEAR}
       - operation: combine_columns
         columns:
-          - final_date
+          - administration_date
           - student_unique_id
           - season
         new_column: studentAssessmentIdentifier
         separator: '-'
+      - operation: add_columns
+        columns:
+          substitution_studentAssessmentIdentifier: "{%raw%}{{studentAssessmentIdentifier}}{%endraw%}"
       - operation: modify_columns
         columns:
           studentAssessmentIdentifier: "{%raw%}{{ md5(studentAssessmentIdentifier) }}{%endraw%}"
-      # Format the administration date
       - operation: date_format
         column: administration_date
         from_format: "%m/%d/%Y"
         to_format: "%Y-%m-%d"
-      - operation: add_columns
-        columns:
-          school_year: "{%raw%}{{administration_date[:4]|int +1 if administration_date[5:7]|int >=7 else administration_date[:4]|int }}{%endraw%}"
-      #join gradeleveldescriptor
       - operation: join
         sources:
           - $sources.gradeLevelDescriptors
@@ -94,7 +253,13 @@ transformations:
         left_key: grade
         right_key: original_grade
         right_keep_columns:
-        - gradeLevelDescriptor
+        - edfi_descriptor
+      - operation: rename_columns
+        columns:
+         edfi_descriptor: gradeLevelDescriptor
+      - operation: modify_columns
+        columns:
+          gradeLevelDescriptor: "{%raw%}{%- if value != value -%}{%- else -%}{{value}}{%- endif -%}{%endraw%}"
       # filter out rows with missing student IDs
       - operation: filter_rows
         query: "student_unique_id	 != ''"
@@ -107,11 +272,10 @@ transformations:
     operations:
       - operation: add_columns
         columns:
-          assessmentIdentifier: "FastBridge_earlyReading"
           grade_json: >
             {%raw-%}
             {
-              "gradeLevelDescriptor": "{{gradeLevelDescriptor}}"
+              "gradeLevelDescriptor": "{{edfi_descriptor}}"
             },
             {%-endraw%}
       - operation: modify_columns
@@ -134,14 +298,12 @@ transformations:
     operations:
       - operation: add_columns
         columns:
-          base_namespace: "uri://fastbridge.org/assessment"
-          descriptor_namespace: ${DESCRIPTOR_NAMESPACE}
           performance_level_json: >
             {%raw-%}
             {
-              "assessmentReportingMethodDescriptor": "{{base_namespace}}/AssessmentReportingMethodDescriptor#Risk Level",
+              "assessmentReportingMethodDescriptor": "uri://fastbridge.org/assessment/AssessmentReportingMethodDescriptor#Risk Level",
               "performanceLevelDescriptor": "{{namespace}}#{{codeValue}}",
-              "resultDatatypeTypeDescriptor": "{{descriptor_namespace}}/ResultDatatypeTypeDescriptor#Level"
+              "resultDatatypeTypeDescriptor": "${DESCRIPTOR_NAMESPACE}/ResultDatatypeTypeDescriptor#Level"
             },
             {%-endraw%}
       - operation: modify_columns
@@ -190,12 +352,11 @@ transformations:
     operations:
       - operation: add_columns
         columns:
-          base_namespace: "uri://fastbridge.org/assessment"
           score_json: >
             {%raw-%}
             {
-              "assessmentReportingMethodDescriptor": "{{base_namespace}}/AssessmentReportingMethodDescriptor#{{scoreType}}",
-              "resultDatatypeTypeDescriptor": "{{resultDatatypeTypeDescriptor}}"
+              "assessmentReportingMethodDescriptor": "uri://fastbridge.org/assessment/AssessmentReportingMethodDescriptor#{{scoreType}}",
+              "resultDatatypeTypeDescriptor": "${DESCRIPTOR_NAMESPACE}/ResultDatatypeTypeDescriptor#{{resultDatatype}}"
             },
             {%-endraw%}
       - operation: modify_columns
@@ -211,6 +372,17 @@ transformations:
       - operation: modify_columns
         columns:
           score_json: "{%raw%}{{value.rstrip().rstrip(',')}}{%endraw%}"
+
+  assessment_category_descriptors:
+    source: $sources.assessmentCategoryDescriptors
+    operations:
+      - operation: add_columns
+        columns:
+          assessmentCategoryDescriptor: "{%raw%}{{namespace}}#{{codeValue}}{%endraw%}"
+      - operation: keep_columns
+        columns:
+          - assessmentIdentifier
+          - assessmentCategoryDescriptor
 
   # Prepare assessments with proper structure
   assessments:
@@ -234,6 +406,21 @@ transformations:
         join_type: inner
         left_key: assessmentIdentifier
         right_key: assessmentIdentifier
+      - operation: join
+        sources:
+          - $sources.academicSubjectDescriptors
+        join_type: inner
+        left_key: assessmentIdentifier
+        right_key: assessmentIdentifier
+      - operation: rename_columns
+        columns:
+         edfi_descriptor: academicSubjectDescriptor
+      - operation: join
+        sources:
+          - $transformations.assessment_category_descriptors
+        join_type: inner
+        left_key: assessmentIdentifier
+        right_key: assessmentIdentifier
       - operation: add_columns
         columns:
           descriptor_namespace: ${DESCRIPTOR_NAMESPACE}
@@ -254,9 +441,15 @@ transformations:
         join_type: inner
         left_key: identificationCode
         right_key: identificationCode
-      - operation: add_columns
+      - operation: join
+        sources:
+          - $sources.academicSubjectDescriptors
+        join_type: inner
+        left_key: assessmentIdentifier
+        right_key: assessmentIdentifier
+      - operation: rename_columns
         columns:
-          descriptor_namespace: ${DESCRIPTOR_NAMESPACE}
+         edfi_descriptor: academicSubjectDescriptor
 
 destinations:
   assessments:
@@ -268,16 +461,16 @@ destinations:
     template: ./templates/objectiveAssessments.jsont
     extension: jsonl
   studentAssessments:
-    source: $transformations.cleaned_input
+    source: $transformations.student_assessments
     template: ./templates/studentAssessments.jsont
     extension: jsonl
-  assessmentReportingMethodDescriptors:
-    source: $sources.assessmentReportingMethodDescriptors
+  assessmentCategoryDescriptors:
+    source: $sources.assessmentCategoryDescriptors
     template: ./templates/descriptors.jsont
     extension: jsonl
     linearize: True
-  assessmentCategoryDescriptors:
-    source: $sources.assessmentCategoryDescriptors
+  assessmentReportingMethodDescriptors:
+    source: $sources.assessmentReportingMethodDescriptors
     template: ./templates/descriptors.jsont
     extension: jsonl
     linearize: True
