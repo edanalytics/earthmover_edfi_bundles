@@ -11,6 +11,14 @@ config:
     STUDENT_ID_NAME: 'edFi_studentUniqueID' # default to the column added by the apply_xwalk package of student ID xwalking feature
     POSSIBLE_STUDENT_ID_COLUMNS: 'Student_State_ID'
 
+    OBSERVABLE_FIRST_NAME: 'Student_First_Name'
+    OBSERVABLE_LAST_NAME: 'Student_Last_Name'
+    OBSERVABLE_BIRTH_DATE: 'Student_DOB'
+    OBSERVABLE_BIRTH_DATE_FORMAT: '%m/%d/%Y'
+    OBSERVABLE_SCHOOL_IDS: ['School_Number']
+    OBSERVABLE_STUDENT_IDS: ['Student_State_ID']
+
+
 sources:
   input:
     file: ${INPUT_FILE}
@@ -308,6 +316,18 @@ sources:
       - CPM_PK_Pilot_Math_Sp_23-24_Date
       - CP_CPM_PK_Pilot_Math_Sp_23-24
 
+  academicSubjectDescriptors:
+    file: ./seeds/academicSubjectDescriptors.csv
+    header_rows: 1
+
+  assessmentCategoryDescriptors:
+    file: ./seeds/assessmentCategoryDescriptors.csv
+    header_rows: 1
+
+  gradeLevelDescriptors:
+    file: ./seeds/gradeLevelDescriptors.csv
+    header_rows: 1
+
   assessmentReportingMethodDescriptors:
     file: ./seeds/assessmentReportingMethodDescriptors.csv
     header_rows: 1
@@ -332,7 +352,7 @@ sources:
 {% set conformed_columns = [
   'wave',
   'student_wave_id', 
-  'generated_test_id',
+  'studentAssessmentIdentifier',
   'student_unique_id',
   'local_student_id',
   'student_state_id',
@@ -618,7 +638,11 @@ transformations:
           subject_name: {{ subject_name }}
           subject_descriptor: {{ subject_values.descriptor }}
           subject_assess_lang: {{ subject_assess_lang }}
-          generated_test_id: '{%raw%}{{ student_wave_id }}__{{ subject_assessment_id }}_{{ subject_assess_lang }}{%endraw%}'
+          studentAssessmentIdentifier: '{%raw%}{{ student_wave_id }}__{{ subject_assessment_id }}_{{ subject_assess_lang }}{%endraw%}'
+      
+      - operation: modify_columns
+        columns:
+          studentAssessmentIdentifier: "{%raw%}{{md5(studentAssessmentIdentifier)}}{%endraw%}"
 
             
     # Handling Objective Assessments:  -------------------------------------------------------------------------------------------------------------
@@ -700,7 +724,7 @@ transformations:
 
 # TRANSFORMATION-STEP 3: STACK ALL SUBJECT DATA TOGETHER
 # Stack all the data we created together.
-  stacked_subject_scores:
+  student_assessments:
     source: $transformations.cli_circle_student_rln_v1
     operations:
       - operation: union
@@ -719,17 +743,98 @@ transformations:
           - $transformations.cli_circle_student_{{ subject_colname }}
     {% endif %}  
   {% endfor %} 
-{% endfor %} 
+{% endfor %}
 
+  academic_subject_descriptors:
+    source: $sources.academicSubjectDescriptors
+    operations:
+      - operation: add_columns
+        columns:
+          subject_json: >
+            {%raw-%}
+            {
+              "academicSubjectDescriptor": "{{edfi_descriptor}}"
+            },
+            {%-endraw%}
+      - operation: modify_columns
+        columns:
+          subject_json: "{%raw%}{{subject_json | replace('\n', '')-}}{%endraw%}"
+      # group and aggregate:
+      - operation: group_by
+        group_by_columns:
+          - assessmentIdentifier
+        create_columns:
+          subject_json: agg(subject_json,)
+      # there will be a trailing comma, want to get rid of that
+      - operation: modify_columns
+        columns:
+          subject_json: "{%raw%}{{value.rstrip().rstrip(',')}}{%endraw%}"
+  
+  grade_level_descriptors:
+    source: $sources.gradeLevelDescriptors
+    operations:
+      - operation: add_columns
+        columns:
+          grade_json: >
+            {%raw-%}
+            {
+              "gradeLevelDescriptor": "{{edfi_descriptor}}"
+            },
+            {%-endraw%}
+      - operation: modify_columns
+        columns:
+          grade_json: "{%raw%}{{grade_json | replace('\n', '')-}}{%endraw%}"
+      # group and aggregate:
+      - operation: group_by
+        group_by_columns:
+          - assessmentIdentifier
+        create_columns:
+          grade_json: agg(grade_json,)
+      # there will be a trailing comma, want to get rid of that
+      - operation: modify_columns
+        columns:
+          grade_json: "{%raw%}{{value.rstrip().rstrip(',')}}{%endraw%}"
+
+  assessments:
+    source: $sources.assessments
+    operations:
+      - operation: join
+        sources:
+          - $transformations.grade_level_descriptors
+        join_type: inner
+        left_key: assessmentIdentifier
+        right_key: assessmentIdentifier
+      - operation: join
+        sources:
+          - $transformations.academic_subject_descriptors
+        join_type: inner
+        left_key: assessmentIdentifier
+        right_key: assessmentIdentifier
+      - operation: join
+        sources:
+          - $sources.assessmentCategoryDescriptors
+        join_type: inner
+        left_key: assessmentIdentifier
+        right_key: assessmentIdentifier
+
+  objectiveAssessments:
+    source: $sources.objectiveAssessments
+    operations:
+      - operation: join
+        sources:
+          - $sources.academicSubjectDescriptors
+        join_type: inner
+        left_key: assessmentIdentifier
+        right_key: assessmentIdentifier
 
 destinations:
   studentAssessments:
-    source: $transformations.stacked_subject_scores
+    source: $transformations.student_assessments
     template: ./templates/studentAssessments.jsont
     extension: jsonl
 
   objectiveAssessments:
-    source: $sources.objectiveAssessments
+    source: $transformations.objectiveAssessments
     template: ./templates/objectiveAssessments.jsont
     extension: jsonl
 
@@ -739,7 +844,7 @@ destinations:
     extension: jsonl
 
   assessments:
-    source: $sources.assessments
+    source: $transformations.assessments
     template: ./templates/assessments.jsont
     extension: jsonl
 
@@ -748,3 +853,20 @@ destinations:
     template: ./templates/performanceLevelDescriptors.jsont
     extension: jsonl
 
+  {#
+    This overrides the no-match output header
+    (only if this bundle is being used with the `student_id` package)
+
+    The EARTHMOVER_WRAPPER param is declared in each respective wrapper package's earthmover.yaml file
+    (confirmed using EARTHMOVER_WRAPPER == 'student_id')
+
+    Note that this relies on the order of packages in the `student_id_wrapper`
+    package being {ASSESSMENT} _then_ `student_id`, not vice-versa.
+  #}
+  {% if '${EARTHMOVER_WRAPPER}' == 'student_id' and ('${EDFI_ROSTER_SOURCE_TYPE}' == 'file' or '${EDFI_ROSTER_SOURCE_TYPE}' == 'snowflake') %}
+  input_no_student_id_match:
+    header: |
+      {%raw%}{% for i in range(__row_data__['__row_data__'].keys()|length-2) %},{% endfor %},extra_runway_column{%endraw%}
+      {%raw%}{% for i in range(__row_data__['__row_data__'].keys()|length-2) %},{% endfor %},extra_runway_column{%endraw%}
+      {%raw%}{% for k in __row_data__.pop('__row_data__').keys() %}{{k}}{% if not loop.last %},{% endif %}{% endfor %}{%endraw%}
+  {% endif %}
