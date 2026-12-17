@@ -8,7 +8,8 @@
 {%- endmacro -%}
 
 {#- ACT objective codes (after removing 'THE-' and the assessment prefix, e.g. PREACTSEC_M_PHM_A -> M_PHM_A)
-    mapped to the identificationCodes used by the main PreACT bundle. -#}
+    mapped to the identificationCodes used by the main PreACT bundle.
+    PreACT Secure (PRE-ACT-SEC) keeps the original ACT codes instead, e.g. PREACTSEC_M_PHM_A. -#}
 {%- set obj_code_xwalk = {
   'STEM': 'PreACT_STEM',
   'E': 'PreACT_Eng', 'E_CSE': 'PreACT_E_Earn_Conv', 'E_KL': 'PreACT_E_Earn_Knlg', 'E_PW': 'PreACT_E_Earn_Prod',
@@ -18,6 +19,10 @@
   'R': 'PreACT_Rdg', 'R_CS': 'PreACT_R_Earn_Struc', 'R_IKI': 'PreACT_R_Earn_Knlg', 'R_KID': 'PreACT_R_Earn_Ideas',
   'S': 'PreACT_Sci', 'S_EMIER': 'PreACT_S_Earn_Eval', 'S_ID': 'PreACT_S_Earn_Data', 'S_SI': 'PreACT_S_Earn_Inv'
 } -%}
+{%- set is_secure = assessment_identifier == 'PRE-ACT-SEC' -%}
+{%- macro obj_code(suffix) -%}
+  {{ 'PREACTSEC_' ~ suffix if is_secure else obj_code_xwalk[suffix] }}
+{%- endmacro -%}
 
 {
     "studentAssessmentIdentifier": "{{student_assessment_identifier}}",
@@ -53,7 +58,7 @@
       {% endfor %}
     ],
 
-    {# STEM scores are moved to the PreACT_STEM objective assessment below #}
+    {# STEM scores are moved to the STEM objective assessment below (PreACT_STEM, or PREACTSEC_STEM for PreACT Secure) #}
     {% set subscores_to_remove_from_scores = [source_namespace ~ 'AssessmentReportingMethodDescriptor#STEM Score',
                                            source_namespace ~ 'AssessmentReportingMethodDescriptor#STEM US Rank',
                                            source_namespace ~ 'AssessmentReportingMethodDescriptor#STEM Score Range High',
@@ -79,7 +84,7 @@
 
     "studentObjectiveAssessments": [
       {%- set obj_comma = joiner(',') -%}
-      {%- set topline_obj_assess = [['PreACT_STEM',
+      {%- set topline_obj_assess = [[obj_code('STEM'),
                                    {
                                     'Scale Score':PREACT_STEM_scale_score,
                                     'US Rank':PREACT_STEM_us_rank,
@@ -142,7 +147,7 @@
          "objectiveAssessmentReference": {
            "assessmentIdentifier": "{{ assessment_identifier }}",
            {#- unmapped codes fall through unchanged so they fail reference validation instead of silently disappearing -#}
-           "identificationCode": "{{ obj_code_xwalk.get(code_suffix, source_code) }}",
+           "identificationCode": "{{ obj_code(code_suffix) if code_suffix in obj_code_xwalk else source_code }}",
            "namespace": "{{ namespace }}"
          },
          "performanceLevels": [
