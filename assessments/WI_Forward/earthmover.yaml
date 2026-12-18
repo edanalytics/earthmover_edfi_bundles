@@ -16,6 +16,16 @@ config:
     REGENERATE_ASSESSMENT_SPEC: false
     API_YEAR: 2000 # set to arbitrary number
     INPUT_FILE: ''
+
+    OBSERVABLE_FIRST_NAME: 'Student_First_Name'
+    OBSERVABLE_LAST_NAME: 'Student_Last_Name'
+    OBSERVABLE_BIRTH_DATE: 'Date_of_Birth'
+    OBSERVABLE_BIRTH_DATE_FORMAT: '%m%d%Y'
+    OBSERVABLE_SCHOOL_IDS: ['School_Agency_Key']
+    OBSERVABLE_STUDENT_IDS: ['WISEID', 'Local_Student_ID']
+
+    STUDENT_UNIQUE_ID_IN_STUDENT_ASSESSMENT_IDENTIFIER: true
+    HASH_APPLIED: true
   macros: >
     {% macro em_row_to_json(exclude, literal) -%}
     {# Converts an Earthmover row into a JSON object #}
@@ -315,6 +325,9 @@ transformations:
           - Unique_DB_KEY
         new_column: studentAssessmentIdentifier
         separator: '-'
+      - operation: add_columns
+        columns:
+          substitution_studentAssessmentIdentifier: '{%raw%}{{ studentAssessmentIdentifier }}{%endraw%}'
       - operation: modify_columns
         columns:
           studentAssessmentIdentifier: '{%raw%}{{ md5(studentAssessmentIdentifier) }}{%endraw%}'
@@ -323,6 +336,7 @@ transformations:
           - studentUniqueId
           - assessmentIdentifier
           - studentAssessmentIdentifier
+          - substitution_studentAssessmentIdentifier
           - namespace
           - gradeLevelDescriptor
           {% for field in assessment.topLevelFields %}
@@ -350,7 +364,7 @@ transformations:
   {% endfor %}
 
   # restack
-  student_assessments_stacked:
+  student_assessments:
     source: $transformations.{{ (current_assessments | first)['affix'] | lower }}
     operations:
       - operation: union
@@ -370,7 +384,7 @@ transformations:
           reasonNotTested: '{%raw%}{% if reasonNotTested %}{{ namespace }}/ReasonNotTestedDescriptor#{{ reasonNotTested }}{% endif %}{%endraw%}'
 
   student_assessment_ed_org_association__attribution:
-    source: $transformations.student_assessments_stacked
+    source: $transformations.student_assessments
     operations:
       - operation: add_columns
         columns:
@@ -721,7 +735,7 @@ destinations:
     template: ./templates/objectiveAssessments.jsont
     extension: jsonl
   studentAssessments:
-    source: $transformations.student_assessments_stacked
+    source: $transformations.student_assessments
     template: ./templates/studentAssessments.jsont
     extension: jsonl
   studentAssessmentEducationOrganizationAssociations:
