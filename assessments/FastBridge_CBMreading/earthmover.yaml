@@ -45,6 +45,16 @@ config:
     INPUT_FILE_COMP_QUESTION: ''  # Blank defaults so optional CBMcomp sources are empty DFs when unset (not unsubstituted paths)
     INPUT_FILE_COMP_RECALL: ''
 
+    OBSERVABLE_FIRST_NAME: 'First Name'
+    OBSERVABLE_LAST_NAME: 'Last Name'
+    OBSERVABLE_BIRTH_DATE: 'DOB'
+    OBSERVABLE_BIRTH_DATE_FORMAT: '%m/%d/%Y'
+    OBSERVABLE_SCHOOL_IDS: []
+    OBSERVABLE_STUDENT_IDS: ['Local ID', 'State ID']
+
+    STUDENT_UNIQUE_ID_IN_STUDENT_ASSESSMENT_IDENTIFIER: true
+    HASH_APPLIED: true
+
 sources:
   input:
     file: ${INPUT_FILE}
@@ -392,7 +402,7 @@ transformations:
           comprehension_recall_percentile_at_nation: "{% raw %}{{ comprehension_recall_percentile_at_nation | default('', true) }}{% endraw %}"
           comprehension_recall_risk_level: "{% raw %}{{ comprehension_recall_risk_level | default('', true) }}{% endraw %}"
 
-  joined_input:
+  student_assessments:
     source: $transformations.cleaned_input
     operations:
     {% if "${INPUT_FILE_COMP_QUESTION}" != "" %}
@@ -465,6 +475,9 @@ transformations:
           - season
         new_column: studentAssessmentIdentifier
         separator: '-'
+      - operation: add_columns
+        columns:
+          substitution_studentAssessmentIdentifier: "{%raw%}{{studentAssessmentIdentifier}}{%endraw%}"
       - operation: modify_columns
         columns:
           studentAssessmentIdentifier: "{%raw%}{{ md5(studentAssessmentIdentifier) }}{%endraw%}"
@@ -685,7 +698,7 @@ destinations:
     template: ./templates/objectiveAssessments.jsont
     extension: jsonl
   studentAssessments:
-    source: $transformations.joined_input
+    source: $transformations.student_assessments
     template: ./templates/studentAssessments.jsont
     extension: jsonl
   assessmentCategoryDescriptors:

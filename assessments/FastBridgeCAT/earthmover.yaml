@@ -13,6 +13,16 @@ config:
     POSSIBLE_STUDENT_ID_COLUMNS: Local ID,State ID
     DESCRIPTOR_NAMESPACE: uri://ed-fi.org
     TEST_TYPE: aMath
+
+    OBSERVABLE_FIRST_NAME: 'First Name'
+    OBSERVABLE_LAST_NAME: 'Last Name'
+    OBSERVABLE_BIRTH_DATE: 'DOB'
+    OBSERVABLE_BIRTH_DATE_FORMAT: '%m/%d/%Y'
+    OBSERVABLE_SCHOOL_IDS: []
+    OBSERVABLE_STUDENT_IDS: ['Local ID', 'State ID']
+
+    STUDENT_UNIQUE_ID_IN_STUDENT_ASSESSMENT_IDENTIFIER: true
+    HASH_APPLIED: true
   macros: >
       {# Extract season from column name. If it's a season-to-season column, use the second season. #}
       {%- macro extract_season(col) -%}
@@ -92,7 +102,7 @@ transformations:
     source: $sources.input
     operations: []
 
-  cleaned_input:
+  student_assessments:
     source: $transformations.input
     operations:
       - operation: duplicate_columns
@@ -161,6 +171,9 @@ transformations:
         new_column: studentAssessmentIdentifier
         separator: '-'
 
+      - operation: add_columns
+        columns:
+          substitution_studentAssessmentIdentifier: "{%raw%}{{studentAssessmentIdentifier}}{%endraw%}"
       - operation: modify_columns
         columns:
           studentAssessmentIdentifier: "{%raw%}{{ md5(studentAssessmentIdentifier) }}{%endraw%}"
@@ -364,7 +377,7 @@ destinations:
     template: ./templates/assessments.jsont
     extension: jsonl
   studentAssessments:
-    source: $transformations.cleaned_input
+    source: $transformations.student_assessments
     template: ./templates/studentAssessments.jsont
     extension: jsonl
 
