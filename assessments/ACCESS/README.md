@@ -20,6 +20,7 @@ earthmover run -c earthmover.yaml -p '{
 
 Runtime notes:
 - The <code>FORMAT</code> parameter must be set to "Standard" for Summative/Standard files and "Alternate" for Alternate results files.
+- The optional <code>EDFI_DS_VERSION</code> parameter is the major version of the Ed-Fi Data Standard of the target ODS. Supported values are `5` (default; also correct for earlier data standards) and `6`.
 
 Once you have inspected the output JSONL for issues, check the settings in `lightbeam.yaml` and transmit them to your Ed-Fi API with
 ```bash

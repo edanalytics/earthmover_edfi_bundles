@@ -11,7 +11,11 @@
   {% endfor %}
   ],
   "assessmentCategoryDescriptor": "{{assessmentCategoryDescriptor}}",
+  {%- if ${EDFI_DS_VERSION}|int >= 6 %}
+  "academicSubjectDescriptor": "{{ fromjson('[' ~ subject_json ~ ']')[0].academicSubjectDescriptor }}",
+  {%- else %}
   "academicSubjects": [{{subject_json}}],
+  {%- endif %}
   "scores": [
     {
       "assessmentReportingMethodDescriptor": "{{namespace}}/AssessmentReportingMethodDescriptor#AFQT Score",

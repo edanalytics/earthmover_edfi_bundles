@@ -5,11 +5,23 @@
     "namespace": "{{namespace}}"
   },
   {% if (is_standards == '1') and (description != domain_group_name) %}
+  {%- if ${EDFI_DS_VERSION}|int >= 6 %}
+  "parentObjectiveAssessments": [
+    {
+      "parentObjectiveAssessmentReference": {
+        "assessmentIdentifier": "{{assessmentIdentifier}}",
+        "identificationCode": "{{md5(domain_group_name)}}",
+        "namespace": "{{namespace}}"
+      }
+    }
+  ],
+  {%- else %}
   "parentObjectiveAssessmentReference": {
     "assessmentIdentifier": "{{assessmentIdentifier}}",
     "identificationCode": "{{md5(domain_group_name)}}",
     "namespace": "{{namespace}}"
   },
+  {%- endif %}
   {% endif %}
   "description": "{{description}}",
   "identificationCode": "{{obj_id_code}}",

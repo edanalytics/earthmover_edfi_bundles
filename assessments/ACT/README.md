@@ -18,6 +18,9 @@ Or use the sample file (`data/sample_anonymized_file.csv`).
 - INPUT_FILE: The act assessment results file to be mapped
 - STUDENT_ID_NAME: Which column to use as the Ed-Fi `studentUniqueId`. Default column is 'ID_StateAssign'
 
+### Optional
+- EDFI_DS_VERSION: The major version of the Ed-Fi Data Standard of the target ODS. Supported values are `5` (default; also correct for earlier data standards) and `6`.
+
 ### Examples
 Using an ID column from the assessment file:
 ```bash

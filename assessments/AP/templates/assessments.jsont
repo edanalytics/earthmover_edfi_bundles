@@ -4,7 +4,11 @@
   "assessmentFamily": "{{assessmentFamily}}",
   "namespace": "{{assessmentNamespace}}",
   "assessmentCategoryDescriptor": "{{assessmentCategoryDescriptor}}",
+  {%- if ${EDFI_DS_VERSION}|int >= 6 %}
+  "academicSubjectDescriptor": "{{academicSubjectDescriptor}}",
+  {%- else %}
   "academicSubjects": [  {"academicSubjectDescriptor":"{{academicSubjectDescriptor}}"}],
+  {%- endif %}
   "assessedGradeLevels": [{{grade_json}}],
   "performanceLevels": [{{performance_json}}],
   "scores": [

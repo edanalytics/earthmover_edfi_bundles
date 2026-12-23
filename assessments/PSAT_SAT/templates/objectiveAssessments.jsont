@@ -6,11 +6,23 @@
     },
     "description": "{{description}}",
     {% if parentObjectiveAssessment != '' %}
+    {%- if ${EDFI_DS_VERSION}|int >= 6 %}
+    "parentObjectiveAssessments": [
+      {
+        "parentObjectiveAssessmentReference": {
+          "assessmentIdentifier": "{{assessmentIdentifier}}",
+          "namespace": "{{namespace}}",
+          "identificationCode": "{{parentObjectiveAssessment}}"
+        }
+      }
+    ],
+    {%- else %}
     "parentObjectiveAssessmentReference": {
       "assessmentIdentifier": "{{assessmentIdentifier}}",
       "namespace": "{{namespace}}",
       "identificationCode": "{{parentObjectiveAssessment}}"
     },
+    {%- endif %}
     {% endif %}
     {% if identificationCode in ('Evidence Based Reading and Writing Section', 'Math Section') %}
     "performanceLevels": [

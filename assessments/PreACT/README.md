@@ -21,6 +21,7 @@ This bundle works with PreACT files in CSV format or fixed-width `.txt` format a
 - **STUDENT_ID_NAME**: Which column to use as the Ed-Fi `studentUniqueId`. Default is `edFi_studentUniqueID` (used with the student ID xwalk package). Set to a native column (e.g., `Stu_ID_Num`) when running the bundle directly.
 - **POSSIBLE_STUDENT_ID_COLUMNS**: Native student ID columns in the assessment file. Default is `Stu_ID_Num`.
 - **DESCRIPTOR_NAMESPACE**: Default namespace for descriptors such as ResultDatatypeTypeDescriptor. Default is `uri://ed-fi.org`.
+- **EDFI_DS_VERSION**: The major version of the Ed-Fi Data Standard of the target ODS. Supported values are `5` (default; also correct for earlier data standards) and `6`.
 
 ### Examples
 

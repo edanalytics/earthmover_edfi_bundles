@@ -30,6 +30,9 @@ Or use our sample files (`data/*`).
 - INPUT_FILE: The overall student assessment file to be mapped
 - API_YEAR: The API year that the output of this template will send to
 - STUDENT_ID_NAME: Which column to use as the Ed-Fi `studentUniqueId`. Can be one of the native columns in the assessment file, or a value mapped from a crosswalk (must be supplied)
+
+### Optional
+- EDFI_DS_VERSION: The major version of the Ed-Fi Data Standard of the target ODS. Supported values are `5` (default; also correct for earlier data standards) and `6`.
   
 ### Examples
 Using an ID column from the assessment file:
