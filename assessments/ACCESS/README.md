@@ -14,7 +14,7 @@ earthmover run -c earthmover.yaml -p '{
 "INPUT_FILE": "data/sample_anonymized_file_ACCESS.csv",
 "OUTPUT_DIR": "output",
 "STUDENT_ID_NAME": "StateStudentID",
-"API_YEAR" : "2024",
+"API_YEAR" : "2026",
 "FORMAT": "Standard" }'
 ```
 
@@ -26,7 +26,7 @@ Once you have inspected the output JSONL for issues, check the settings in `ligh
 ```bash
 lightbeam validate+send -c lightbeam.yaml -p '{
 "DATA_DIR": "output/",
-"API_YEAR": "2024",
+"API_YEAR": "2026",
 "EDFI_API_CLIENT_ID": "yourID",
 "EDFI_API_CLIENT_SECRET": "yourSecret" }'
 ```
