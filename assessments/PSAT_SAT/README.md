@@ -19,6 +19,7 @@ This bundle currently works with SAT, PSAT/NMSQT, PSAT 10, and PSAT 8/9 files in
 - API_YEAR: The API year of the ODS for which we would send these records
 - TEST_TYPE: Identifies which assessment is being loaded from the current input file. Must be `SAT`, `PSAT/NMSQT`, `PSAT 10`, or `PSAT 8/9`.
 - STUDENT_ID_NAME: Which column to use as the Ed-Fi studentUniqueId. Default column is `STATE_STUDENT_ID` from the results file.
+- EDFI_DS_VERSION: The major version of the Ed-Fi Data Standard of the target ODS. Supported values are `5` (default; also correct for earlier data standards) and `6`.
 
 ### Examples
 Using an ID column from the assessment file:

@@ -26,6 +26,9 @@ Or use one of the sample files (`data/sample_anonymized_AssessmentResults.csv` o
 - INPUT_FILE: The assessment file to be mapped
 - STUDENT_ID_NAME: Which column to use as the Ed-Fi `studentUniqueId`. Can be one of the native columns in the assessment file (`StudentID` or `Student_StateID`).
 
+### Optional
+- EDFI_DS_VERSION: The major version of the Ed-Fi Data Standard of the target ODS. Supported values are `5` (default; also correct for earlier data standards) and `6`.
+
 ### Examples
 Using an ID column from the assessment file, with supplementary student ID information from the MAP `StudentBySchool.csv` file:
 ```bash

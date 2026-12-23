@@ -1,6 +1,7 @@
 # Unreleased
 ## New features
 - TELPAS and TELPAS Alternate bundle
+- Ed-Fi Data Standard 6 support (`academicSubjectDescriptor` on assessments, `parentObjectiveAssessments` on objectiveAssessments) via the `EDFI_DS_VERSION` parameter for the ACCESS, ACT, AP, ASVAB, Dibels_8_Benchmark, Dibels_Next_Benchmark, MAP_Growth, PreACT, PSAT_SAT and STAR bundles
 
 ## Under the hood
 

@@ -17,6 +17,7 @@ This bundle works with AP files in the wide format provided by College Board, co
 - INPUT_FILE: The student assessment file to be mapped
 - API_YEAR: The API year of the ODS for which we would send these records
 - STUDENT_ID_NAME: Which column to use as the Ed-Fi studentUniqueId. Default column is `studentId` (renamed from `Student Identifier` during processing). Leave as default `edFi_studentUniqueID` when using the student ID xwalk package.
+- EDFI_DS_VERSION: The major version of the Ed-Fi Data Standard of the target ODS. Supported values are `5` (default; also correct for earlier data standards) and `6`.
 
 ### Examples
 Using an ID column from the assessment file:

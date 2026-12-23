@@ -6,11 +6,23 @@
     },
     "description": "{{description}}",
     {% if parentIdentificationCode | length %}
+    {%- if ${EDFI_DS_VERSION}|int >= 6 %}
+    "parentObjectiveAssessments": [
+      {
+        "parentObjectiveAssessmentReference": {
+          "assessmentIdentifier": "{{assessmentIdentifier}}",
+          "namespace": "{{namespace}}",
+          "identificationCode": "{{parentIdentificationCode}}"
+        }
+      }
+    ],
+    {%- else %}
     "parentObjectiveAssessmentReference":{
       "assessmentIdentifier": "{{assessmentIdentifier}}",
       "namespace": "{{namespace}}",
       "identificationCode": "{{parentIdentificationCode}}"
     },
+    {%- endif %}
     {% endif %}
     "academicSubjectDescriptor": "{{ edfi_descriptor }}",
     "scores": [

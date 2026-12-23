@@ -4,7 +4,11 @@
   "assessmentFamily": "{{assessmentFamily}}",
   "namespace": "{{namespace}}",
   "assessedGradeLevels": [{{grade_json}}],
+  {%- if ${EDFI_DS_VERSION}|int >= 6 %}
+  "academicSubjectDescriptor": "{{ fromjson('[' ~ subject_json ~ ']')[0].academicSubjectDescriptor }}",
+  {%- else %}
   "academicSubjects": [{{subject_json}}],
+  {%- endif %}
   "scores": [
     {
       "assessmentReportingMethodDescriptor":"uri://dibels.uoregon.edu/assessment/dibels/AssessmentReportingMethodDescriptor#Assessment Measure Score",

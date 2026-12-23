@@ -22,6 +22,7 @@ The ASVAB results file does not include student IDs. This bundle expects a colum
 - INPUT_FILE: The path to the ASVAB .csv file you want to transform
 - SCHOOL_YEAR: The school year associated with the results file
 - STUDENT_ID_NAME: Which column to use as the Ed-Fi studentUniqueId. Default column is `student_unique_id`, which must be added to the file
+- EDFI_DS_VERSION: The major version of the Ed-Fi Data Standard of the target ODS. Supported values are `5` (default; also correct for earlier data standards) and `6`.
 
 ### Examples
 Running earthmover for an ASVAB file:
